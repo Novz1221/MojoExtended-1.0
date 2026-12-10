@@ -30,7 +30,7 @@ jobs:
           path: app_mojo/libs
 
       - name: Get Mesa
-        uses: dawidd6/action-download-artifact@v6  
+        uses: dawidd6/action-download-artifact@v6
         continue-on-error: true
         with:
           github_token: ${{ secrets.MESA_ACTIONS }}
@@ -58,37 +58,53 @@ jobs:
           gradle :app_mojo:bundleFullGplay
           mv app_mojo/build/outputs/bundle/fullGplay/app_mojo-full-gplay.aab out/app-gplay.aab
 
+      # APK sekarang dipisah per arsitektur (arm64-v8a dan armeabi-v7a), jadi nama file
+      # hasil build memuat nama arsitekturnya dan tidak ada lagi APK universal.
       - name: Build Debug .apk
         run: |
           # Build the launcher
           gradle :app_mojo:assembleFullDebug
-          mv app_mojo/build/outputs/apk/full/debug/app_mojo-full-debug.apk out/app-debug-full.apk
+          ls -l app_mojo/build/outputs/apk/full/debug/
+          for f in app_mojo/build/outputs/apk/full/debug/*.apk; do
+            abi=$(basename "$f" .apk | sed -E 's/^app_mojo-full-//; s/-debug$//')
+            mv "$f" "out/app-debug-full-$abi.apk"
+          done
 
       - name: Build Debug .apk (No runtime)
         run: |
           gradle :app_mojo:assembleNoruntimeDebug
-          mv app_mojo/build/outputs/apk/noruntime/debug/app_mojo-noruntime-debug.apk out/app-debug-noruntime.apk
+          ls -l app_mojo/build/outputs/apk/noruntime/debug/
+          for f in app_mojo/build/outputs/apk/noruntime/debug/*.apk; do
+            abi=$(basename "$f" .apk | sed -E 's/^app_mojo-noruntime-//; s/-debug$//')
+            mv "$f" "out/app-debug-noruntime-$abi.apk"
+          done
       - name: Build Nightly Release .apk
         if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
         run: |
           gradle :app_mojo:assembleFullPubRelease
-          mv app_mojo/build/outputs/apk/full/pubRelease/app_mojo-full-pubRelease.apk out/MojoLauncher-release.apk
+          ls -l app_mojo/build/outputs/apk/full/pubRelease/
+          for f in app_mojo/build/outputs/apk/full/pubRelease/*.apk; do
+            abi=$(basename "$f" .apk | sed -E 's/^app_mojo-full-//; s/-pubRelease$//')
+            mv "$f" "out/MojoLauncher-release-$abi.apk"
+          done
       - name: Gen md5sums
         run: |
-          md5sum out/app-debug-full.apk > out/app-debug-full.md5
-          md5sum out/app-debug-noruntime.apk > out/app-debug-noruntime.md5
+          for f in out/app-debug-*.apk; do
+            md5sum "$f" > "${f%.apk}.md5"
+          done
+          ls -l out/
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: app-debug
-          path: out/app-debug-full.apk
+          path: out/app-debug-full-*.apk
 
       - name: Upload Debug APK (No runtime)
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-noruntime
-          path: out/app-debug-noruntime.apk
+          path: out/app-debug-noruntime-*.apk
 
       - name: Release Nightly APK
         if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
@@ -101,7 +117,7 @@ jobs:
             MojoLauncher nightly build.
             Commit hash: ${{ github.sha }}
           files: |
-            out/MojoLauncher-release.apk
+            out/MojoLauncher-release-*.apk
 
       - name: Upload AAB
         uses: actions/upload-artifact@v4
@@ -115,7 +131,7 @@ jobs:
         uses: r0adkll/upload-google-play@v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.SERVICE_JSON }}
-          packageName: git.artdeell.mjlaunch
+          packageName: git.artdeell.mjextended
           releaseFiles: out/app-gplay.aab
           track: internal
           inAppUpdatePriority: 5
