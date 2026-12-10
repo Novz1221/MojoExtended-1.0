@@ -78,7 +78,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "git.artdeell.mjlaunch"
+        applicationId "git.artdeell.mjextended"
         minSdkVersion 21
         targetSdkVersion 36
         versionCode getDateSeconds()
@@ -108,7 +108,7 @@ android {
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.customDebug
-            resValue 'string', 'application_package', 'git.artdeell.mjlaunch.debug'
+            resValue 'string', 'application_package', 'git.artdeell.mjextended.debug'
             resValue 'string', 'storageProviderAuthorities', 'git.artdeell.mjlaunch.scoped.gamefolder.debug'
         }
         proguard {
@@ -130,7 +130,7 @@ android {
             // multiDexEnabled = true
             // debuggable = true
             resValue 'string', 'storageProviderAuthorities', 'git.artdeell.mjlaunch.scoped.gamefolder'
-            resValue 'string', 'application_package', 'git.artdeell.mjlaunch'
+            resValue 'string', 'application_package', 'git.artdeell.mjextended'
         }
         gplay {
             initWith release
@@ -160,6 +160,16 @@ android {
     bundle {
         language {
             enableSplit = false
+        }
+    }
+
+    // One APK per CPU architecture (64-bit and 32-bit ARM), no universal APK
+    splits {
+        abi {
+            enable true
+            reset()
+            include "arm64-v8a", "armeabi-v7a"
+            universalApk false
         }
     }
 
@@ -297,9 +307,7 @@ afterEvaluate {
         registrar.projectJarDependency project(":forge_installer"), "components/forge_installer"
         registrar.projectJarDependency project(":NoBlocklist"), "components/noblocklist"
 
-		if (variant.getName().toLowerCase().contains("full")) {
-            registrar.jreRuntimeDependency 8, "components/jre"
-        }
+		// Java 8 tidak lagi dibundel di APK (supaya ukuran kecil); NewJREUtil mengunduhnya dari GitHub release saat dibutuhkan.
         
 		def cacioJarUrl = "https://jitpack.io/com/github/MojoLauncher/%1\$s/%2\$s/%3\$s/%2\$s-%3\$s%4\$s.jar"
 

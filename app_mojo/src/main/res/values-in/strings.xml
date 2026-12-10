@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- App name part -->
-    <string name="app_short_name">MJLauncher</string>
+    <string name="app_short_name">Mojo Extended 1 beta 1</string>
     <!-- Action bar part -->
     <!-- Languages list part -->
     <!-- Login strings -->
@@ -369,4 +369,14 @@
     <string name="local_login_bad_username_title">Username tidak cocok</string>
     <string name="local_login_bad_username_text">Panjang username harus diantara 3–16 karakter, dan harus hanya berisi huruf latin, nomor 0–9 dan mengaris bawahi.</string>
     <string name="quick_setting_title">Pengaturan cepat</string>
+
+    <!-- Dipindahkan dari Mojo Extended 2 -->
+    <string name="mcl_setting_renderer_mobileglues">MobileGlues - 1.17+ (1.16 ke bawah: aktifkan SFPEW)</string>
+    <string name="mcl_setting_renderer_plugin">Plugin renderer</string>
+    <string name="mg_storage_title">Izinkan akses ke semua file</string>
+    <string name="mg_storage_message">MobileGlues menyimpan pengaturannya di folder MG pada perangkatmu. Izinkan akses ke semua file agar launcher bisa membaca pengaturan yang kamu ubah di aplikasi MobileGlues.</string>
+    <string name="mg_storage_allow">Izinkan</string>
+    <string name="mg_storage_later">Nanti</string>
+    <string name="preference_sfpew_title">Lapisan kompatibilitas SFPEW (1.16 ke bawah)</string>
+    <string name="preference_sfpew_description">Memungkinkan MobileGlues menjalankan Minecraft 1.16 ke bawah dengan meniru pipeline fixed-function lama (SimpleFPEWrapper). Diterapkan otomatis hanya untuk versi 1.16 dan yang lebih lama; 1.17+ tetap memakai MobileGlues biasa. Hanya dipakai dengan renderer MobileGlues.</string>
 </resources>

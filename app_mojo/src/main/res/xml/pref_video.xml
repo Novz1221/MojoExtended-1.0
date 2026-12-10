@@ -67,6 +67,12 @@
             android:key="zinkPreferSystemDriver"
             android:summary="@string/preference_vulkan_driver_system_description"
             android:title="@string/preference_vulkan_driver_system_title"/>
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="mgSfpew"
+            android:summary="@string/preference_sfpew_description"
+            android:title="@string/preference_sfpew_title"
+            />
 
     </PreferenceCategory>
 </PreferenceScreen>

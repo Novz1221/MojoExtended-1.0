@@ -20,6 +20,10 @@ import git.artdeell.mojo.utils.jre.RuntimeSelectionException;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.util.Enumeration;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +31,60 @@ import java.util.Map;
 public class NewJREUtil {
     private static final String DOWNLOAD_URL = "https://mojolauncher.github.io/jre-download/";
     
+    // Java 8 tidak ada di server jre-download, jadi diunduh langsung dari GitHub release (zip berisi
+    // version, universal.tar.xz, dan bin-<arsitektur>.tar.xz: sama seperti yang dibundel varian full).
+    private static final String JRE8_ZIP_URL =
+            "https://github.com/MojoLauncher/android-openjdk-build-multiarch/releases/download/rolling/jre8-pojav.zip";
+    private static final String JRE8_NAME = "Internal";
+
+    // Java 25 diunduh dari release GitHub ini (bukan dari mojolauncher.github.io/jre-download).
+    // Isi zip: version, universal.tar.xz, bin-<arsitektur>.tar.xz (saat ini hanya bin-arm64).
+    private static final String JRE25_ZIP_URL =
+            "https://github.com/Novz1221/jre25-nopolly/releases/download/jre/jre25.zip";
+
+    private static ZipEntry findZipEntry(ZipFile zip, String name) {
+        Enumeration<? extends ZipEntry> entries = zip.entries();
+        while (entries.hasMoreElements()) {
+            ZipEntry e = entries.nextElement();
+            if (!e.isDirectory() && (e.getName().equals(name) || e.getName().endsWith("/" + name))) return e;
+        }
+        return null;
+    }
+
+    private static void installJre8FromRelease() throws RuntimeSelectionException {
+        installJreFromRelease(JRE8_ZIP_URL, JRE8_NAME, 8);
+    }
+
+    private static void installJreFromRelease(String zipUrl, String runtimeName, int majorVersion) throws RuntimeSelectionException {
+        File zipCache = null;
+        try {
+            zipCache = File.createTempFile("jre" + majorVersion + "-install-", ".zip", Tools.DIR_CACHE);
+            DownloadUtils.downloadFileMonitored(zipUrl, zipCache, new byte[8192],
+                    new DownloaderProgressWrapper(R.string.downloading_java_runtime_uni, ProgressLayout.UNPACK_RUNTIME));
+            try (ZipFile zip = new ZipFile(zipCache)) {
+                ZipEntry universal = findZipEntry(zip, "universal.tar.xz");
+                ZipEntry platform = findZipEntry(zip, "bin-" + archAsString(Tools.DEVICE_ARCHITECTURE) + ".tar.xz");
+                ZipEntry versionEntry = findZipEntry(zip, "version");
+                if (universal == null || platform == null) throw new IOException("Isi zip JRE " + majorVersion + " tidak lengkap (butuh universal.tar.xz dan bin-" + archAsString(Tools.DEVICE_ARCHITECTURE) + ".tar.xz)");
+                String version = versionEntry != null ? Tools.read(zip.getInputStream(versionEntry)).trim() : "jre" + majorVersion;
+                try (InputStream universalIn = zip.getInputStream(universal);
+                     InputStream platformIn = zip.getInputStream(platform)) {
+                    MultiRTUtils.installRuntimeNamedBinpack(universalIn, platformIn, runtimeName, version);
+                }
+                MultiRTUtils.postPrepare(runtimeName);
+                MultiRTUtils.forceReread(runtimeName);
+            }
+        } catch (IOException e) {
+            RuntimeSelectionException ex = new RuntimeSelectionException(RuntimeSelectionException.RUNTIME_STATE_INSTALLATION_FAILED, majorVersion);
+            ex.initCause(e);
+            throw ex;
+        } finally {
+            ProgressLayout.clearProgress(ProgressLayout.UNPACK_RUNTIME);
+            if (zipCache != null && zipCache.isFile()) //noinspection ResultOfMethodCallIgnored
+                zipCache.delete();
+        }
+    }
+
     private static String getRemoteRuntimeVersion(InternalRuntime internalRuntime) throws IOException{
         return DownloadUtils.downloadString(DOWNLOAD_URL+internalRuntime.path+"/version");
     }
@@ -44,6 +102,14 @@ public class NewJREUtil {
     private static void checkInternalRuntime(AssetManager assetManager, InternalRuntime internalRuntime) throws RuntimeSelectionException {
         String remote_runtime_version;
         String installed_runtime_version = MultiRTUtils.readInternalRuntimeVersion(internalRuntime.name);
+        // Java 25 dipasang dari release GitHub (zip). Kalau sudah terpasang, tidak perlu cek/unduh lagi.
+        // Untuk memperbarui, hapus runtime "Internal-25" dari pengaturan runtime lalu jalankan game lagi.
+        if (internalRuntime == InternalRuntime.JRE_25) {
+            if (installed_runtime_version == null) {
+                installJreFromRelease(JRE25_ZIP_URL, internalRuntime.name, 25);
+            }
+            return;
+        }
         if(installed_runtime_version != null && checkLastUpdateTime(internalRuntime)) return;
         try {
             remote_runtime_version = getRemoteRuntimeVersion(internalRuntime);
@@ -150,15 +216,35 @@ public class NewJREUtil {
 
     public static void installNewJreIfNeeded(AssetManager assetManager, JVersionList.Version versionInfo) throws IOException, RuntimeSelectionException {
         //Now we have the reliable information to check if our runtime settings are good enough
-        if (versionInfo.javaVersion == null || "jre-legacy".equalsIgnoreCase(versionInfo.javaVersion.component)) return;
+        if (versionInfo.javaVersion == null) return;
 
-        int gameRequiredVersion = versionInfo.javaVersion.majorVersion;
+        // Java 8 (jre-legacy, <= 1.16.5, runtime "Internal" bawaan APK varian full) dan Java 17 (1.17 - 1.20.4) dipaksa memakai runtime yang persis sama,
+        // supaya mod/loader lama tidak crash di Java yang lebih tinggi. 1.20.5+ (Java 21+) tidak terpengaruh.
+        boolean legacy = "jre-legacy".equalsIgnoreCase(versionInfo.javaVersion.component);
+        int majorVersion = versionInfo.javaVersion.majorVersion;
+        int forcedVersion = (legacy || majorVersion <= 8) ? 8 : (majorVersion <= 17 ? 17 : 0);
+        int gameRequiredVersion = forcedVersion != 0 ? forcedVersion : majorVersion;
 
         Instance instance = Instances.loadSelectedInstance();
         String profileRuntime = Tools.getSelectedRuntime(instance);
         Runtime runtime = MultiRTUtils.read(profileRuntime);
-        // Partly trust the user with his own selection, if the game can even try to run in this case
-        if (runtime.javaVersion >= gameRequiredVersion) {
+        // Trust the runtime picked for this instance. The global default (the first runtime ever installed) is trusted only
+        // when it matches the game exactly, otherwise a newer default would block downloading the runtime the game needs
+        boolean explicitChoice = instance != null && instance.selectedRuntime != null
+                && MultiRTUtils.forceReread(instance.selectedRuntime).versionString != null;
+        // Pilihan runtime yang dibuat pengguna sendiri untuk instance ini dihormati selama versinya cukup untuk game
+        // (mis. Java 17 untuk 1.16.5). Pemaksaan Java 8 / 17 hanya berlaku kalau pengguna belum memilih runtime sendiri.
+        boolean userChoiceOk = explicitChoice && runtime.javaVersion >= majorVersion;
+
+        // Game butuh Java 8 tapi belum ada runtime 8 sama sekali: unduh dari GitHub release
+        if (forcedVersion == 8 && !userChoiceOk && MultiRTUtils.getExactJreName(8) == null) {
+            installJre8FromRelease();
+        }
+
+        boolean runtimeOk = userChoiceOk || (forcedVersion != 0
+                ? runtime.javaVersion == forcedVersion
+                : (runtime.javaVersion >= gameRequiredVersion && (explicitChoice || runtime.javaVersion == gameRequiredVersion)));
+        if (runtimeOk) {
             // Check whether the selection is an internal runtime
             InternalRuntime internalRuntime = getInternalRuntime(runtime);
             // If it is, check if updates are available from the APK file
@@ -207,8 +293,8 @@ public class NewJREUtil {
             checkInternalRuntime(assetManager, internalRuntime);
         }
 
-        instance.selectedRuntime = appropriateRuntime;
-        instance.write();
+        if (instance != null) instance.selectedRuntime = appropriateRuntime;
+        if (instance != null) instance.write();
     }
 
     private enum InternalRuntime {
