@@ -1,14 +1,13 @@
-<H1 align="center">MojoLauncher (a.k.a. MJLauncher)</H1>
+<H1 align="center">MojoExtended 1 (a.k.a. MJLauncher)</H1>
 
 <a href="./README_RU.md">Readme на русском</a>
 
 <img src="./app_mojo/src/main/assets/mojo.png" align="left" width="150" height="150" alt="MojoLauncher logo">
 
 [![Android CI](https://github.com/MojoLauncher/MojoLauncher/workflows/Android%20CI/badge.svg)](https://github.com/MojoLauncher/MojoLauncher/actions)
-[![GitHub commit activity](https://img.shields.io/github/commit-activity/m/MojoLauncher/MojoLauncher)](https://github.com/MojoLauncher/MojoLauncher/actions)
-[![Discord](https://img.shields.io/discord/1365346109131722753.svg?label=&logo=discord&logoColor=ffffff&color=7389D8&labelColor=6A7EC2)](https://discord.gg/VHdwQFsaGX)
+[![GitHub commit activity](https://img.shields.io/github/commit-activity/m/MojoExtended-1.0/MojoExtended-1.0)](https://github.com/MojoLauncher/MojoExtended-1.0/actions)
 
-* MojoLauncher is a launcher, based on [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher), that allows you to play Minecraft: Java Edition on your Android device!
+* MojoExtended is a launcher, based on [MojoLauncher](https://github.com/MojoLauncher/MojoLauncher), that allows you to play Minecraft: Java Edition on your Android device!
 
 * It can run almost every version of Minecraft, allowing you to use .jar only installers to install modloaders such as [Forge](https://files.minecraftforge.net/) and [Fabric](http://fabricmc.net/) and mods like [OptiFine](https://optifine.net).
 
@@ -22,22 +21,20 @@
 - [Credits & Third party components and their licenses](#credits--third-party-components-and-their-licenses-if-available)
 
 ## Introduction 
-* MojoLauncher is a Minecraft: Java Edition launcher for Android based on [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)
+* MojoExtended is a Minecraft: Java Edition launcher for Android based on [MojoLauncher](https://github.com/MojoLauncher/MojoLauncher)
 * This launcher can launch almost all available Minecraft versions ranging from rd-132211 to 26.x snapshots (including Combat Test versions). 
 * Modding via Forge and Fabric are also supported. 
 
-## Getting MojoLauncher
+## Getting MojoExtended
 
 You can get MojoLauncher via four methods:
 
-1. You can get the prebuilt app from the [releases section](http://github.com/mojolauncher/mojolauncher/releases).
+1. You can get the prebuilt app from the [releases section](http://github.com/mojoExtended-1.0/mojoExtended-1.0/releases).
 
-2. You can get it from Google Play by clicking on this badge:
-[![Google Play](https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png)](https://play.google.com/store/apps/details?id=git.artdeell.mjlaunch)
 
-3. You can get early builds from [Github Actions](http://github.com/mojolauncher/mojolauncher/actions).
+2. You can get early builds from [Github Actions](http://github.com/mojolauncher/mojolauncher/actions).
 
-4. You can [build](#building) from source.
+3. You can [build](#building) from source.
 ## Building   
 * Build the launcher (it will automatically download all required components)
 ```
@@ -54,6 +51,7 @@ If you are building on Windows:
 - [x] LTW: enable compute shader/image extensions
 - [x] LTW: resolve issues with Create
 - [ ] LTW: switch to a color-renderable format for framebuffers
+- [x] Support All Renderer 
 - [ ] Modpack/mod management tool
 - [ ] MMC-compatible instance import
 - [ ] Vintage Story support
