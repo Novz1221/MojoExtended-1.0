@@ -579,4 +579,9 @@
     <string name="control_command_title">Command (sekali tekan, diketik di chat)</string>
     <string name="control_command_hint">contoh: /gamemode creative</string>
     <string name="control_command_speed">Kecepatan command</string>
+
+    <string name="sfpew_download_title">SFPEW</string>
+    <string name="sfpew_download_message">Downloading the SFPEW compatibility library…</string>
+    <string name="sfpew_download_done">SFPEW is ready</string>
+    <string name="sfpew_download_failed">Could not download SFPEW. Check your internet connection and try again.</string>
 </resources>

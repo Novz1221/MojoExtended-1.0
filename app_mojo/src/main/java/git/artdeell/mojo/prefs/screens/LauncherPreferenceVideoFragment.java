@@ -89,6 +89,14 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
         });
 
 
+        SwitchPreferenceCompat sfpew = requirePreference("mgSfpew", SwitchPreferenceCompat.class);
+        sfpew.setOnPreferenceChangeListener((pref, newValue) -> {
+            if (!Boolean.TRUE.equals(newValue) || git.artdeell.mojo.utils.SfpewLibrary.isDownloaded()) return true;
+            // Library belum ada: unduh dulu, lalu nyalakan tombolnya setelah berhasil
+            downloadSfpew(sfpew);
+            return false;
+        });
+
         Preference drivers = requirePreference("manageDrivers");
         drivers.setOnPreferenceClickListener(pref -> {
             openDriverDialog();
@@ -125,6 +133,51 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
         // Tombol SFPEW hanya relevan untuk renderer MobileGlues
         requirePreference("mgSfpew").setVisible(Renderers.MOBILEGLUES_RENDERER.equals(LauncherPreferences.PREF_RENDERER));
         updateDriversPref();
+    }
+
+    private void downloadSfpew(SwitchPreferenceCompat toggle) {
+        Activity activity = getActivity();
+        if (activity == null) return;
+        android.widget.ProgressBar bar = new android.widget.ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setIndeterminate(true);
+        int pad = (int) (20 * activity.getResources().getDisplayMetrics().density);
+        android.widget.FrameLayout holder = new android.widget.FrameLayout(activity);
+        holder.setPadding(pad, pad / 2, pad, 0);
+        holder.addView(bar);
+        AlertDialog dialog = new AlertDialog.Builder(activity)
+                .setTitle(R.string.sfpew_download_title)
+                .setMessage(R.string.sfpew_download_message)
+                .setView(holder)
+                .setCancelable(false)
+                .show();
+        new Thread(() -> {
+            String error = null;
+            try {
+                git.artdeell.mojo.utils.SfpewLibrary.ensureDownloaded((curr, max) -> {
+                    if (max > 0) activity.runOnUiThread(() -> {
+                        bar.setIndeterminate(false);
+                        bar.setMax(max);
+                        bar.setProgress(curr);
+                    });
+                });
+            } catch (Exception e) {
+                error = e.toString();
+            }
+            final String err = error;
+            activity.runOnUiThread(() -> {
+                dialog.dismiss();
+                if (err == null) {
+                    toggle.setChecked(true);
+                    android.widget.Toast.makeText(activity, R.string.sfpew_download_done, android.widget.Toast.LENGTH_SHORT).show();
+                } else {
+                    new AlertDialog.Builder(activity)
+                            .setTitle(R.string.sfpew_download_title)
+                            .setMessage(getString(R.string.sfpew_download_failed) + "\n\n" + err)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                }
+            });
+        }, "SfpewDownload").start();
     }
 
     private boolean hasAllFilesAccess() {

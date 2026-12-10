@@ -96,16 +96,14 @@ public abstract class GLESRenderSpec implements RenderSpec {
         public String librarySearchPath() {
             return provider == null ? null : provider.getLibraryPath();
         }
-        /** Library SFPEW (SimpleFPEWrapper) yang dibundel di dalam aplikasi. */
-        private static final String SFPEW_LIBRARY = "libSimpleFPEWrapper.so";
-
+        /** Library SFPEW (SimpleFPEWrapper) tidak dibundel; diunduh saat tombol SFPEW dinyalakan (lihat SfpewLibrary). */
         private boolean useSfpew;
 
         /** Sakelar "SFPEW compatibility layer" di pengaturan Renderer, dan library-nya harus ada di APK. */
         private static boolean sfpewAvailable() {
             // SFPEW butuh Android 8+ (minSdk library-nya 26); di bawah itu pakai MobileGlues biasa
             return android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
-                    && new File(Tools.NATIVE_LIB_DIR, SFPEW_LIBRARY).isFile();
+                    && git.artdeell.mojo.utils.SfpewLibrary.isDownloaded();
         }
 
         @Override
@@ -136,7 +134,7 @@ public abstract class GLESRenderSpec implements RenderSpec {
         public boolean setupRenderer() {
             if (provider == null) return false;
             if (useSfpew) {
-                return MojoExec.prepareEgl(new File(Tools.NATIVE_LIB_DIR, SFPEW_LIBRARY).getAbsolutePath(), nsBypass, true, glesVersion());
+                return MojoExec.prepareEgl(git.artdeell.mojo.utils.SfpewLibrary.getFile().getAbsolutePath(), nsBypass, true, glesVersion());
             }
             return MojoExec.prepareEgl(provider.resolveAbsolutePath(library()), nsBypass, true, glesVersion());
         }

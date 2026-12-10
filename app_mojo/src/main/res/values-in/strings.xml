@@ -378,5 +378,10 @@
     <string name="mg_storage_allow">Izinkan</string>
     <string name="mg_storage_later">Nanti</string>
     <string name="preference_sfpew_title">Lapisan kompatibilitas SFPEW (1.16 ke bawah)</string>
-    <string name="preference_sfpew_description">Memungkinkan MobileGlues menjalankan Minecraft 1.16 ke bawah dengan meniru pipeline fixed-function lama (SimpleFPEWrapper). Diterapkan otomatis hanya untuk versi 1.16 dan yang lebih lama; 1.17+ tetap memakai MobileGlues biasa. Hanya dipakai dengan renderer MobileGlues.</string>
+    <string name="preference_sfpew_description">Memungkinkan MobileGlues menjalankan Minecraft 1.16 ke bawah dengan meniru pipeline fixed-function lama (SimpleFPEWrapper). Diterapkan otomatis hanya untuk versi 1.16 dan yang lebih lama; 1.17+ tetap memakai MobileGlues biasa. Hanya dipakai dengan renderer MobileGlues. Library-nya diunduh saat pertama kali dinyalakan.</string>
+
+    <string name="sfpew_download_title">SFPEW</string>
+    <string name="sfpew_download_message">Mengunduh library kompatibilitas SFPEW…</string>
+    <string name="sfpew_download_done">SFPEW siap dipakai</string>
+    <string name="sfpew_download_failed">Gagal mengunduh SFPEW. Periksa koneksi internet lalu coba lagi.</string>
 </resources>

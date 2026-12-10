@@ -79,6 +79,9 @@ android {
 
     defaultConfig {
         applicationId "git.artdeell.mjextended"
+        // Alamat folder tempat library SFPEW diunduh (berisi arm64-v8a/ dan armeabi-v7a/).
+        // Di CI diisi otomatis lewat ORG_GRADLE_PROJECT_sfpewBaseUrl; build lokal bisa pakai -PsfpewBaseUrl=...
+        buildConfigField "String", "SFPEW_BASE_URL", "\"${project.findProperty('sfpewBaseUrl') ?: 'https://raw.githubusercontent.com/OWNER/REPO/main/spew'}\""
         minSdkVersion 21
         targetSdkVersion 36
         versionCode getDateSeconds()

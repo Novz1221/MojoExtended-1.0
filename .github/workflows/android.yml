@@ -13,6 +13,8 @@ jobs:
       UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_NEXT_KEYSTORE_PASSWORD }}
       MOJOPUB_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_NEXT_KEYSTORE_PASSWORD }}
       CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+      # Alamat folder spew/ di repo ini (tempat library SFPEW diunduh oleh launcher)
+      ORG_GRADLE_PROJECT_sfpewBaseUrl: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.event.repository.default_branch }}/spew
     steps:
       - name: Checkout
         uses: actions/checkout@v3
