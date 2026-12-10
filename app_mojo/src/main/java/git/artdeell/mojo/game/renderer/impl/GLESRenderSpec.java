@@ -103,7 +103,9 @@ public abstract class GLESRenderSpec implements RenderSpec {
 
         /** Sakelar "SFPEW compatibility layer" di pengaturan Renderer, dan library-nya harus ada di APK. */
         private static boolean sfpewAvailable() {
-            return new File(Tools.NATIVE_LIB_DIR, SFPEW_LIBRARY).isFile();
+            // SFPEW butuh Android 8+ (minSdk library-nya 26); di bawah itu pakai MobileGlues biasa
+            return android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
+                    && new File(Tools.NATIVE_LIB_DIR, SFPEW_LIBRARY).isFile();
         }
 
         @Override
