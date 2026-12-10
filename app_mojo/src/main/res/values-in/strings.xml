@@ -384,4 +384,11 @@
     <string name="sfpew_download_message">Mengunduh library kompatibilitas SFPEW…</string>
     <string name="sfpew_download_done">SFPEW siap dipakai</string>
     <string name="sfpew_download_failed">Gagal mengunduh SFPEW. Periksa koneksi internet lalu coba lagi.</string>
+
+    <string name="download_done">Unduhan selesai</string>
+    <string name="download_failed">Unduhan gagal. Periksa koneksi internet lalu coba lagi.</string>
+    <string name="preference_vkshaderlibs_title">Pustaka shader Vulkan (shaderc &amp; spvc)</string>
+    <string name="preference_vkshaderlibs_description">Dibutuhkan oleh VulkanMod dan Zink. Diunduh saat pertama kali dinyalakan; dimatikan berarti file dihapus.</string>
+    <string name="vkshaderlibs_download_title">Pustaka shader Vulkan</string>
+    <string name="vkshaderlibs_download_message">Mengunduh shaderc dan spvc…</string>
 </resources>

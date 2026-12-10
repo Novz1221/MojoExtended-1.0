@@ -19,6 +19,7 @@ import androidx.preference.SwitchPreferenceCompat;
 
 import git.artdeell.mojo.BuildConfig;
 import git.artdeell.mojo.R;
+import git.artdeell.mojo.Tools;
 
 import git.artdeell.mojo.contracts.OpenDocumentWithExtension;
 import git.artdeell.mojo.game.renderer.RendererCache;
@@ -97,6 +98,19 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
             return false;
         });
 
+        SwitchPreferenceCompat vkLibs = requirePreference("vkShaderLibs", SwitchPreferenceCompat.class);
+        vkLibs.setChecked(git.artdeell.mojo.utils.VulkanShaderLibs.isDownloaded());
+        vkLibs.setOnPreferenceChangeListener((pref, newValue) -> {
+            if (Boolean.TRUE.equals(newValue)) {
+                if (git.artdeell.mojo.utils.VulkanShaderLibs.isDownloaded()) return true;
+                runDownload(R.string.vkshaderlibs_download_title, R.string.vkshaderlibs_download_message,
+                        git.artdeell.mojo.utils.VulkanShaderLibs::download, () -> vkLibs.setChecked(true));
+                return false;
+            }
+            git.artdeell.mojo.utils.VulkanShaderLibs.delete(); // matikan = hapus file untuk membebaskan ruang
+            return true;
+        });
+
         Preference drivers = requirePreference("manageDrivers");
         drivers.setOnPreferenceClickListener(pref -> {
             openDriverDialog();
@@ -135,7 +149,15 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
         updateDriversPref();
     }
 
+    private interface DownloadJob { void run(Tools.DownloaderFeedback feedback) throws Exception; }
+
     private void downloadSfpew(SwitchPreferenceCompat toggle) {
+        runDownload(R.string.sfpew_download_title, R.string.sfpew_download_message,
+                git.artdeell.mojo.utils.SfpewLibrary::ensureDownloaded, () -> toggle.setChecked(true));
+    }
+
+    /** Dialog unduhan dengan progress; {@code onSuccess} dijalankan di UI thread setelah berhasil. */
+    private void runDownload(int titleRes, int messageRes, DownloadJob job, Runnable onSuccess) {
         Activity activity = getActivity();
         if (activity == null) return;
         android.widget.ProgressBar bar = new android.widget.ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
@@ -145,15 +167,15 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
         holder.setPadding(pad, pad / 2, pad, 0);
         holder.addView(bar);
         AlertDialog dialog = new AlertDialog.Builder(activity)
-                .setTitle(R.string.sfpew_download_title)
-                .setMessage(R.string.sfpew_download_message)
+                .setTitle(titleRes)
+                .setMessage(messageRes)
                 .setView(holder)
                 .setCancelable(false)
                 .show();
         new Thread(() -> {
             String error = null;
             try {
-                git.artdeell.mojo.utils.SfpewLibrary.ensureDownloaded((curr, max) -> {
+                job.run((curr, max) -> {
                     if (max > 0) activity.runOnUiThread(() -> {
                         bar.setIndeterminate(false);
                         bar.setMax(max);
@@ -167,17 +189,17 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
             activity.runOnUiThread(() -> {
                 dialog.dismiss();
                 if (err == null) {
-                    toggle.setChecked(true);
-                    android.widget.Toast.makeText(activity, R.string.sfpew_download_done, android.widget.Toast.LENGTH_SHORT).show();
+                    onSuccess.run();
+                    android.widget.Toast.makeText(activity, R.string.download_done, android.widget.Toast.LENGTH_SHORT).show();
                 } else {
                     new AlertDialog.Builder(activity)
-                            .setTitle(R.string.sfpew_download_title)
-                            .setMessage(getString(R.string.sfpew_download_failed) + "\n\n" + err)
+                            .setTitle(titleRes)
+                            .setMessage(getString(R.string.download_failed) + "\n\n" + err)
                             .setPositiveButton(android.R.string.ok, null)
                             .show();
                 }
             });
-        }, "SfpewDownload").start();
+        }, "LibDownload").start();
     }
 
     private boolean hasAllFilesAccess() {

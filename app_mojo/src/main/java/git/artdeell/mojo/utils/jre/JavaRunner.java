@@ -191,6 +191,11 @@ public class JavaRunner {
             libPathBuilder.append(':').append(path);
         }
 
+        // shaderc/spvc diunduh terpisah (tidak ada di APK); tambahkan kalau sudah ada
+        if(git.artdeell.mojo.utils.VulkanShaderLibs.isDownloaded()) {
+            libPathBuilder.append(':').append(git.artdeell.mojo.utils.VulkanShaderLibs.getDir().getAbsolutePath());
+        }
+
         String ldLibPath = libPathBuilder.toString();
         try {
             Os.setenv("LD_LIBRARY_PATH", ldLibPath, true);

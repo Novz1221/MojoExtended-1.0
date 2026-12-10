@@ -81,6 +81,9 @@ android {
         applicationId "git.artdeell.mjextended"
         // Alamat folder tempat library SFPEW diunduh (berisi arm64-v8a/ dan armeabi-v7a/).
         // Di CI diisi otomatis lewat ORG_GRADLE_PROJECT_sfpewBaseUrl; build lokal bisa pakai -PsfpewBaseUrl=...
+        // Repo GitHub tempat folder shaderc/ spvc/ spew/ berada (diisi otomatis oleh CI)
+        buildConfigField "String", "REPO_SLUG", "\"${project.findProperty('repoSlug') ?: 'OWNER/REPO'}\""
+        buildConfigField "String", "REPO_BRANCH", "\"${project.findProperty('repoBranch') ?: 'main'}\""
         buildConfigField "String", "SFPEW_BASE_URL", "\"${project.findProperty('sfpewBaseUrl') ?: 'https://raw.githubusercontent.com/OWNER/REPO/main/spew'}\""
         minSdkVersion 21
         targetSdkVersion 36
