@@ -1,7 +1,17 @@
 package git.artdeell.mojo.fragments;
 
+import android.app.Activity;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.net.Uri;
+import android.widget.FrameLayout;
+import android.widget.ProgressBar;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
+import com.kdt.mcgui.ProgressLayout;
+import git.artdeell.mojo.MojoApplication;
+import git.artdeell.mojo.instances.MrpackExporter;
+import java.io.OutputStream;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -52,6 +62,9 @@ public class InstanceEditorFragment extends Fragment implements CropperUtils.Cro
     private ImageView mInstanceIcon;
     private CheckBox mSharedDataCheckbox;
     private int mRecommendedIconSize;
+    private Button mExportMrpackButton;
+    private final ActivityResultLauncher<String> mMrpackLauncher =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument(), this::exportMrpackTo);
     private final ActivityResultLauncher<?> mCropperLauncher = CropperUtils.registerCropper(this, this);
 
     private List<String> mRenderNames;
@@ -88,6 +101,8 @@ public class InstanceEditorFragment extends Fragment implements CropperUtils.Cro
             save();
             Tools.backToMainMenu(requireActivity());
         });
+
+        mExportMrpackButton.setOnClickListener(v -> startMrpackExport());
 
         mDeleteButton.setOnClickListener(v -> {
             DeleteConfirmDialogFragment dialogFragment = new DeleteConfirmDialogFragment();
@@ -177,6 +192,62 @@ public class InstanceEditorFragment extends Fragment implements CropperUtils.Cro
         mSharedDataCheckbox.setChecked(instance.sharedData);
     }
 
+    private String exportName() {
+        String typed = mDefaultName == null ? null : mDefaultName.getText().toString().trim();
+        if (typed != null && !typed.isEmpty()) return typed;
+        return mInstance != null && mInstance.name != null ? mInstance.name : "modpack";
+    }
+
+    private void startMrpackExport() {
+        Context context = requireContext();
+        if (mInstance == null) return;
+        if (!ProgressLayout.ensureNoOngoingTasks(context)) return;
+        mMrpackLauncher.launch(MrpackExporter.suggestedFileName(exportName()));
+    }
+
+    private void exportMrpackTo(@Nullable Uri uri) {
+        Instance instance = mInstance;
+        if (uri == null || instance == null || !isAdded()) return;
+        Activity activity = requireActivity();
+        Context context = requireContext().getApplicationContext();
+        String name = exportName();
+
+        ProgressBar bar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        int pad = (int) (20 * activity.getResources().getDisplayMetrics().density);
+        FrameLayout holder = new FrameLayout(activity);
+        holder.setPadding(pad, pad / 2, pad, 0);
+        holder.addView(bar);
+        AlertDialog dialog = new AlertDialog.Builder(activity)
+                .setTitle(R.string.export_mrpack_busy)
+                .setMessage(name)
+                .setView(holder)
+                .setCancelable(false)
+                .show();
+        ProgressLayout.setProgress(ProgressLayout.EXPORT_MODPACK, 0, R.string.export_mrpack_progress, name);
+
+        MojoApplication.sExecutorService.execute(() -> {
+            try (OutputStream out = context.getContentResolver().openOutputStream(uri)) {
+                if (out == null) throw new IOException("Cannot open output");
+                MrpackExporter.export(instance, name, out, (done, total, current) -> {
+                    int percent = (int) Math.min(100, (done * 100L) / Math.max(1, total));
+                    ProgressLayout.setProgress(ProgressLayout.EXPORT_MODPACK, percent, R.string.export_mrpack_progress, current);
+                    Tools.runOnUiThread(() -> {
+                        bar.setProgress(percent);
+                        dialog.setMessage(current);
+                    });
+                });
+                Tools.runOnUiThread(() -> Toast.makeText(context, R.string.export_mrpack_done, Toast.LENGTH_LONG).show());
+            } catch (IOException e) {
+                Tools.runOnUiThread(() -> Toast.makeText(context,
+                        context.getString(R.string.export_mrpack_failed, e.getMessage()), Toast.LENGTH_LONG).show());
+            } finally {
+                ProgressLayout.clearProgress(ProgressLayout.EXPORT_MODPACK);
+                Tools.runOnUiThread(dialog::dismiss);
+            }
+        });
+    }
+
     private void bindViews(@NonNull View view){
         mDefaultControl = view.findViewById(R.id.vprof_editor_ctrl_spinner);
         mDefaultRuntime = view.findViewById(R.id.vprof_editor_spinner_runtime);
@@ -188,6 +259,7 @@ public class InstanceEditorFragment extends Fragment implements CropperUtils.Cro
 
         mSaveButton = view.findViewById(R.id.vprof_editor_save_button);
         mDeleteButton = view.findViewById(R.id.vprof_editor_delete_button);
+        mExportMrpackButton = view.findViewById(R.id.vprof_editor_export_mrpack_button);
         mControlSelectButton = view.findViewById(R.id.vprof_editor_ctrl_button);
         mVersionSelectButton = view.findViewById(R.id.vprof_editor_version_button);
         mInstanceIcon = view.findViewById(R.id.vprof_editor_instance_icon);

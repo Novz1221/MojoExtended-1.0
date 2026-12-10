@@ -391,4 +391,18 @@
     <string name="preference_vkshaderlibs_description">Dibutuhkan oleh VulkanMod dan Zink. Diunduh saat pertama kali dinyalakan; dimatikan berarti file dihapus.</string>
     <string name="vkshaderlibs_download_title">Pustaka shader Vulkan</string>
     <string name="vkshaderlibs_download_message">Mengunduh shaderc dan spvc…</string>
+
+    <string name="export_mrpack">Ekspor ke .mrpack</string>
+    <string name="export_mrpack_busy">Mengekspor mrpack…</string>
+    <string name="export_mrpack_progress">Mengekspor mrpack: %1$s</string>
+    <string name="export_mrpack_done">Mrpack berhasil diekspor</string>
+    <string name="export_mrpack_failed">Gagal mengekspor: %1$s</string>
+    <string name="preference_custom_cursor_title">Kursor kustom</string>
+    <string name="preference_custom_cursor_summary">Pakai gambar (png, webp, jpg) atau animasi (gif, webp animasi) sebagai kursor mouse. Bawaan.</string>
+    <string name="preference_custom_cursor_current">Sekarang: %1$s</string>
+    <string name="cursor_pick_image">Pilih gambar / animasi</string>
+    <string name="cursor_reset_default">Kembali ke kursor bawaan</string>
+    <string name="cursor_saved">Kursor kustom dipasang: %1$s</string>
+    <string name="cursor_reset_done">Kursor dikembalikan ke bawaan</string>
+    <string name="cursor_import_failed">Gagal memasang kursor: %1$s</string>
 </resources>

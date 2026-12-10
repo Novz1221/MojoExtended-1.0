@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="m3_surface_high">#454859</color>
+    <color name="m3_text">#E2E2E9</color>
+    <color name="m3_on_badge">#3F2441</color>
+    <color name="m3_surface">#383A44</color>
+    <color name="m3_badge">#E6BDE6</color>
+    <color name="m3_text_dim">#C4C6D0</color>
+    <color name="m3_on_green">#0B3A1F</color>
+    <color name="m3_green">#1BD96A</color>
+    <style name="M3DialogAnim" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/m3_dialog_in</item>
+        <item name="android:windowExitAnimation">@anim/m3_dialog_out</item>
+    </style>
+    <style name="M3AlertDialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:windowAnimationStyle">@style/M3DialogAnim</item>
+    </style>
+    <color name="m3_primary">#ABC7FF</color>
+    <color name="m3_on_primary">#0A305F</color>
+    <color name="m3_outline">#8E9099</color>
+    <string name="m3_next">Next page</string>
+    <string name="m3_page_empty">0 / 0</string>
+    <string name="m3_chip_april">April Fools</string>
+    <string name="m3_title_game">Download - Game</string>
+    <string name="m3_nav_saves">Saves</string>
+    <string name="m3_nav_mod">Mod</string>
+    <string name="m3_search">Search</string>
+    <string name="m3_nav_shader">Shader Pack</string>
+    <string name="m3_sort_by">Sort By</string>
+    <string name="m3_back">Back</string>
+    <string name="m3_home">Home</string>
+    <string name="m3_import_modpack">Import Modpack</string>
+    <string name="m3_chip_snapshot">Snapshot</string>
+    <string name="m3_refresh">Refresh</string>
+    <string name="m3_prev">Previous page</string>
+    <string name="m3_loading">Loading…</string>
+    <string name="m3_chip_old">Old Version</string>
+    <string name="m3_nav_resource">Resource Pack</string>
+    <string name="m3_target_platform">Target Platform</string>
+    <string name="m3_nav_game">Game</string>
+    <string name="m3_ver_related_links">Related Links</string>
+    <string name="m3_ver_search_hint">Search MC Versions</string>
+    <string name="m3_ver_only_release">Show Only MC Releases</string>
+    <string name="m3_nav_modpack">Modpack</string>
+    <string name="m3_chip_release">Release</string>
+    <string name="m3_search_name">Search Name</string>
+    <string name="m3_game_version">Game Version</string>
+    <string name="m3_ver_beta">Beta</string>
+    <string name="m3_ago_now">just now</string>
+    <string name="m3_platform_modrinth">Modrinth</string>
+    <string name="m3_open_page">Open page</string>
+    <string name="m3_title_saves">Download - Saves</string>
+    <string name="m3_sort_follows">Follows</string>
+    <string name="m3_deps_failed">Dependencies failed to install: %1$s</string>
+    <string name="m3_title_modpack">Download - Modpack</string>
+    <string name="m3_deps_installed">%1$d dependencies installed too</string>
+    <string name="m3_link_issues">Issue tracker</string>
+    <string name="m3_checking_deps">Checking dependencies of %1$s</string>
+    <string name="m3_ver_stable">Stable</string>
+    <string name="m3_load_failed">Could not load the list. Check your connection and tap refresh.</string>
+    <string name="m3_install_version_message">Adds this version as a new instance and selects it. The game files are downloaded when you press Launch.</string>
+    <string name="m3_title_resource">Download - Resource Pack</string>
+    <string name="m3_installed_to">Installed into the %1$s folder</string>
+    <string name="m3_sort_updated">Recently updated</string>
+    <string name="m3_link_source">Source code</string>
+    <string name="m3_ver_no_versions">No versions found. Turn off the release filter or clear the search.</string>
+    <string name="m3_install">Install</string>
+    <string name="m3_link_discord">Discord</string>
+    <string name="m3_sort_downloads">Downloads</string>
+    <string name="m3_type_snapshot">Snapshot</string>
+    <string name="m3_version_added">Version added. Press Launch to download and play.</string>
+    <string name="m3_no_cf_key">This build has no CurseForge API key. Use Modrinth or build with CURSEFORGE_API_KEY.</string>
+    <string name="m3_link_wiki">Wiki</string>
+    <string name="m3_downloading">Downloading %1$s</string>
+    <string name="m3_type_release">Release</string>
+    <string name="m3_no_results">No results</string>
+    <string name="m3_title_shader">Download - Shader Pack</string>
+    <string name="m3_platform_curseforge">CurseForge</string>
+    <string name="m3_ver_alpha">Alpha</string>
+    <string name="m3_title_mod">Download - Mod</string>
+    <string name="m3_link_page">Project page</string>
+    <string name="m3_saves_curseforge_only">Saves are only available on CurseForge.</string>
+    <string name="m3_sort_relevance">Relevance</string>
+    <string name="m3_download">Download</string>
+    <string name="m3_sort_newest">Newest</string>
+    <string name="m3_select_version">Select version</string>
+</resources>

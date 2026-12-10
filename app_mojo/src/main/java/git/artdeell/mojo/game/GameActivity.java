@@ -323,6 +323,13 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         mDrawerPullButton = findViewById(R.id.drawer_button);
         mHotbarView = findViewById(R.id.hotbar_view);
         mLoadingScreen = findViewById(R.id.main_loading_screen);
+        // jembatan WebView untuk mod Web Display Extended / Web Screens (halaman web di dalam game)
+        try {
+            git.artdeell.mojo.webbridge.WebBridgeServer.setActivity(this);
+        } catch (Throwable t) {
+            android.util.Log.e("WebBridge", "Gagal menyalakan web bridge", t);
+        }
+        if(mLoadingScreen != null) git.artdeell.mojo.utils.LoadingScreenStyle.applyGameLoading(mLoadingScreen);
     }
 
     @Override
@@ -362,6 +369,9 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     protected void onDestroy() {
+        try {
+            git.artdeell.mojo.webbridge.WebBridgeServer.clearActivity(this);
+        } catch (Throwable ignored) { }
         super.onDestroy();
         ContextExecutor.clearActivity();
     }
@@ -529,6 +539,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                 .alpha(0f)
                 .setDuration(300)
                 .withEndAction(() -> {
+                    git.artdeell.mojo.utils.LoadingScreenStyle.release(mLoadingScreen);
                     ((ViewGroup) mLoadingScreen.getParent()).removeView(mLoadingScreen);
                     mLoadingScreen = null;
                 })

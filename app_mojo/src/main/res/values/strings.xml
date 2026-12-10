@@ -591,4 +591,18 @@
     <string name="preference_vkshaderlibs_description">Needed by VulkanMod and Zink. Downloaded the first time you turn this on; turning it off deletes the files.</string>
     <string name="vkshaderlibs_download_title">Vulkan shader libraries</string>
     <string name="vkshaderlibs_download_message">Downloading shaderc and spvc…</string>
+
+    <string name="export_mrpack">Export to .mrpack</string>
+    <string name="export_mrpack_busy">Exporting mrpack…</string>
+    <string name="export_mrpack_progress">Exporting mrpack: %1$s</string>
+    <string name="export_mrpack_done">Mrpack exported successfully</string>
+    <string name="export_mrpack_failed">Export failed: %1$s</string>
+    <string name="preference_custom_cursor_title">Custom cursor</string>
+    <string name="preference_custom_cursor_summary">Use an image (png, webp, jpg) or animation (gif, animated webp) as the mouse cursor. Default.</string>
+    <string name="preference_custom_cursor_current">Current: %1$s</string>
+    <string name="cursor_pick_image">Pick image / animation</string>
+    <string name="cursor_reset_default">Back to default cursor</string>
+    <string name="cursor_saved">Custom cursor set: %1$s</string>
+    <string name="cursor_reset_done">Cursor reset to default</string>
+    <string name="cursor_import_failed">Failed to set cursor: %1$s</string>
 </resources>

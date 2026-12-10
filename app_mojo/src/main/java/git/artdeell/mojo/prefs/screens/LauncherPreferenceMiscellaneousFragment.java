@@ -19,6 +19,7 @@ import git.artdeell.mojo.LauncherActivity;
 import git.artdeell.mojo.MojoApplication;
 import git.artdeell.mojo.Tools;
 import git.artdeell.mojo.tasks.DataMigrator;
+import git.artdeell.mojo.utils.LoadingScreenStyle;
 
 import org.apache.commons.io.FileUtils;
 
@@ -26,6 +27,9 @@ import java.io.File;
 import java.io.IOException;
 
 public class LauncherPreferenceMiscellaneousFragment extends LauncherPreferenceFragment {
+
+    // seluruh menu "Layar loading" dibangun di LoadingScreenStyle.java
+    private final LoadingScreenStyle.PrefsController mLoading = new LoadingScreenStyle.PrefsController(this);
 
     private final ActivityResultLauncher<Uri> mMigrateLauncher = registerForActivityResult(
             new ActivityResultContracts.OpenDocumentTree(), (uri) -> {
@@ -52,10 +56,12 @@ public class LauncherPreferenceMiscellaneousFragment extends LauncherPreferenceF
         });
         setupCacheClearPreference();
         setupMicrophoneRequestPreference();
+        mLoading.attach(getPreferenceScreen());
         updateVisibility();
     }
 
     private void updateVisibility(){
+        mLoading.refresh();
         requirePreference("microphoneAccessRequest").setVisible(!getLauncherActivity().checkForPermissionRationale(33, Manifest.permission.RECORD_AUDIO));
         requirePreference("clearMetadataCache").setVisible(new File(Tools.DIR_CACHE, "string_cache").exists());
     }

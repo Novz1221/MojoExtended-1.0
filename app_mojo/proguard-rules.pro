@@ -25,3 +25,8 @@
  -keep class git.artdeell.mojo.prefs.screens** {*;}
 
 
+
+# Web bridge (Web Display Extended): method yang dipanggil dari JavaScript harus tetap ada
+-keepclassmembers class git.artdeell.mojo.webbridge.** {
+    @android.webkit.JavascriptInterface <methods>;
+}

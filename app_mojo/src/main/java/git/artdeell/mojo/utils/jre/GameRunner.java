@@ -282,6 +282,12 @@ public class GameRunner {
             additionalNativesDir = ':' + additionalNativesDir;
         } else additionalNativesDir = "";
 
+        // shaderc/spvc hasil unduhan: LWJGL mencari lewat java.library.path (path absolut), karena
+        // LD_LIBRARY_PATH tidak dilihat oleh dlopen() di namespace classloader.
+        if(git.artdeell.mojo.utils.VulkanShaderLibs.isDownloaded()) {
+            additionalNativesDir += ':' + git.artdeell.mojo.utils.VulkanShaderLibs.getDir().getAbsolutePath();
+        }
+
         versionInfo.logging = null;
 
         File versionSpecificNativesDir = new File(Tools.DIR_CACHE, "natives/"+versionId);

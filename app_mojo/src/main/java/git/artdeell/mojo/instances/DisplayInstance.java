@@ -15,6 +15,11 @@ public class DisplayInstance {
     protected DisplayInstance() {
     }
 
+    /** @return folder milik instance ini (selalu folder instance, walau data game dibagi bersama) */
+    public File getRootDirectory() {
+        return mInstanceRoot;
+    }
+
     protected File getInstanceIconLocation() {
         return new File(mInstanceRoot, "icon.webp");
     }
