@@ -66,4 +66,24 @@
     <string name="m3_download">Unduh</string>
     <string name="m3_sort_newest">Terbaru</string>
     <string name="m3_select_version">Pilih versi</string>
+    <plurals name="m3_ago_minutes">
+        <item quantity="one">%d menit lalu</item>
+        <item quantity="other">%d menit lalu</item>
+    </plurals>
+    <plurals name="m3_ago_hours">
+        <item quantity="one">%d jam lalu</item>
+        <item quantity="other">%d jam lalu</item>
+    </plurals>
+    <plurals name="m3_ago_days">
+        <item quantity="one">%d hari lalu</item>
+        <item quantity="other">%d hari lalu</item>
+    </plurals>
+    <plurals name="m3_ago_months">
+        <item quantity="one">%d bulan lalu</item>
+        <item quantity="other">%d bulan lalu</item>
+    </plurals>
+    <plurals name="m3_ago_years">
+        <item quantity="one">%d tahun lalu</item>
+        <item quantity="other">%d tahun lalu</item>
+    </plurals>
 </resources>

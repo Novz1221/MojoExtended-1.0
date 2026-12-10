@@ -421,9 +421,8 @@ public class DownloadFragment extends Fragment {
     }
 
     private void openGameInstall(JVersionList.Version version) {
-        Bundle args = new Bundle(1);
-        args.putString(GameInstallFragment.ARG_VERSION, version.id);
-        Tools.swapFragment(requireActivity(), GameInstallFragment.class, GameInstallFragment.TAG, args);
+        // v1 tidak punya layar pemasangan loader terpisah: langsung tambahkan versi sebagai instance baru
+        installGameVersion(version);
     }
 
     private class GameAdapter extends RecyclerView.Adapter<GameAdapter.Holder> {

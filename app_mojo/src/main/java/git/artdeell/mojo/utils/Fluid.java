@@ -19,7 +19,7 @@ public final class Fluid {
 
     /** Mode Superlite: tanpa animasi. */
     private static boolean off(View view) {
-        return view != null && Superlite.isOn(view.getContext());
+        return false; // tidak ada mode Superlite di versi ini
     }
 
     /** Springy press feedback on every clickable view below root (and root itself). */
