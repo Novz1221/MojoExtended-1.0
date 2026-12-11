@@ -118,6 +118,12 @@ public class DownloadFragment extends Fragment {
         Fluid.pressAll(view);
         Fluid.stagger(filters, browse);
 
+        // kotak Version otomatis mengikuti instance yang dipilih di menu utama
+        Instance selected = Instances.loadSelectedInstance();
+        String selectedVersion = selected == null ? null : detectGameVersion(selected.versionId);
+        mTypedVersion = selectedVersion == null ? "" : selectedVersion;
+        if (selectedVersion != null) mFilterVersion.setText(selectedVersion);
+
         int startMode = getArguments() == null ? MODE_MOD : getArguments().getInt(ARG_MODE, MODE_MOD);
         setMode(startMode);
     }

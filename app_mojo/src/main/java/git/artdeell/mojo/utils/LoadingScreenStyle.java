@@ -751,10 +751,9 @@ public final class LoadingScreenStyle {
     public static final class PrefsController {
         private final Fragment fragment;
         private final ActivityResultLauncher<String> imageLauncher;
-        private final ActivityResultLauncher<String> splashVideoLauncher;
         private final ActivityResultLauncher<String> gameVideoLauncher;
         private ListPreference modePref;
-        private Preference colorPref, imagePick, imageClear, splashClear, gameClear;
+        private Preference colorPref, imagePick, imageClear, gameClear;
 
         public PrefsController(Fragment fragment) {
             this.fragment = fragment;
@@ -771,7 +770,6 @@ public final class LoadingScreenStyle {
                     });
                 });
             });
-            splashVideoLauncher = videoLauncher(VIDEO_SPLASH);
             gameVideoLauncher = videoLauncher(VIDEO_GAME);
         }
 
@@ -814,9 +812,6 @@ public final class LoadingScreenStyle {
             cat.setTitle("Layar loading");
             screen.addPreference(cat);
 
-            cat.addPreference(toggle(c, KEY_SPLASH, true, "Splash saat app dibuka",
-                    "Tampilkan layar pembuka singkat setiap kali launcher dibuka."));
-
             modePref = new ListPreference(c);
             modePref.setKey(KEY_BG_MODE);
             modePref.setDefaultValue(MODE_DEFAULT);
@@ -847,7 +842,7 @@ public final class LoadingScreenStyle {
             cat.addPreference(colorPref);
 
             imagePick = pref(c, "loadingBgImagePick", "Pilih gambar latar",
-                    "Dipakai di splash dan layar loading game. Gambar otomatis dikecilkan supaya hemat RAM.");
+                    "Dipakai di layar loading game. Gambar otomatis dikecilkan supaya hemat RAM.");
             imagePick.setOnPreferenceClickListener(p -> {
                 imageLauncher.launch("image/*");
                 return true;
@@ -863,23 +858,6 @@ public final class LoadingScreenStyle {
                 return true;
             });
             cat.addPreference(imageClear);
-
-            Preference splashPick = pref(c, "loadingVideoSplashPick", "Video loading launcher",
-                    "Diputar satu kali layar penuh saat launcher dibuka (tanpa suara). Sentuh layar untuk melewati.");
-            splashPick.setOnPreferenceClickListener(p -> {
-                splashVideoLauncher.launch("video/*");
-                return true;
-            });
-            cat.addPreference(splashPick);
-
-            splashClear = pref(c, "loadingVideoSplashClear", "Hapus video loading launcher", null);
-            splashClear.setOnPreferenceClickListener(p -> {
-                clearVideo(p.getContext(), VIDEO_SPLASH);
-                Toast.makeText(p.getContext(), "Video dihapus.", Toast.LENGTH_SHORT).show();
-                refresh();
-                return true;
-            });
-            cat.addPreference(splashClear);
 
             Preference gamePick = pref(c, "loadingVideoGamePick", "Video loading game",
                     "Video bawaan untuk semua instance, diulang layar penuh sampai game muncul (tanpa suara). Tiap instance bisa punya video sendiri di Edit instance.");
@@ -899,7 +877,7 @@ public final class LoadingScreenStyle {
             cat.addPreference(gameClear);
 
             cat.addPreference(toggle(c, KEY_HIDE_SPINNER, false, "Sembunyikan putaran loading",
-                    "Untuk splash dan layar loading game yang tidak memakai video."));
+                    "Untuk layar loading game yang tidak memakai video."));
 
             EditTextPreference title = new EditTextPreference(c);
             title.setKey(KEY_TITLE);
@@ -927,7 +905,6 @@ public final class LoadingScreenStyle {
             colorPref.setVisible(MODE_COLOR.equals(mode));
             imagePick.setVisible(image);
             imageClear.setVisible(image && hasImage(c));
-            splashClear.setVisible(hasVideo(c, VIDEO_SPLASH));
             gameClear.setVisible(hasVideo(c, VIDEO_GAME));
         }
     }
