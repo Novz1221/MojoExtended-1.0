@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+    android:background="@drawable/fm_outline_card" android:gravity="center_vertical" android:orientation="horizontal"
+    android:padding="12dp">
+    <ImageView android:id="@+id/fm_item_icon" android:layout_width="48dp" android:layout_height="48dp"
+        android:background="@drawable/fm_outline_card" android:contentDescription="@null" android:padding="3dp" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        android:layout_marginHorizontal="10dp" android:orientation="vertical">
+        <TextView android:id="@+id/fm_item_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:ellipsize="end" android:singleLine="true" android:textColor="#FFFFFF" android:textSize="14sp" />
+        <TextView android:id="@+id/fm_item_desc" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:ellipsize="end" android:maxLines="2" android:textColor="@color/m3_text_dim" android:textSize="12sp" />
+    </LinearLayout>
+    <TextView android:id="@+id/fm_item_toggle" android:layout_width="44dp" android:layout_height="36dp"
+        android:clickable="true" android:focusable="true" android:gravity="center" android:textColor="#FFFFFF"
+        android:textSize="14sp" />
+    <ImageView android:id="@+id/fm_item_delete" android:layout_width="40dp" android:layout_height="40dp"
+        android:layout_marginStart="8dp" android:clickable="true" android:focusable="true"
+        android:contentDescription="@string/fm_delete" android:padding="6dp" android:src="@drawable/ic_px_trash" />
+</LinearLayout>

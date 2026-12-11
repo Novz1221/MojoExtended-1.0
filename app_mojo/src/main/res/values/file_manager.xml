@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mcl_tab_manage_file">Manage File</string>
+    <string name="fm_search">Search</string>
+    <string name="fm_import_mod">Import Mod</string>
+    <string name="fm_import_texture">Import Texture Pack</string>
+    <string name="fm_import_world">Import World (.zip)</string>
+    <string name="fm_import_shader">Import Shader</string>
+    <string name="fm_working">Memproses…</string>
+    <string name="fm_empty">Belum ada file</string>
+    <string name="fm_instance">Instance: %1$s</string>
+    <string name="fm_imported">%1$d file diimpor</string>
+    <string name="fm_delete">Hapus</string>
+    <string name="fm_delete_title">Hapus %1$s?</string>
+    <string name="fm_delete_message">File akan dihapus permanen.</string>
+    <string name="fm_delete_world">World ini akan dihapus permanen dan tidak bisa dikembalikan.</string>
+</resources>
