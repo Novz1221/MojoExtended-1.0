@@ -1,5 +1,6 @@
 package git.artdeell.mojo.utils;
 
+import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -57,6 +58,8 @@ public final class Fluid {
             // garis/latar polos dan view yang sengaja transparan dibiarkan apa adanya
             if (child.getClass() == View.class || child.getVisibility() != View.VISIBLE || child.getAlpha() < 1f) continue;
             if (child instanceof RecyclerView || child instanceof AbsListView) {
+                // daftarnya sendiri ikut dianimasikan, jadi tetap terlihat walau barisnya terlambat muncul
+                enter(child, index[0]++);
                 rowsIn((ViewGroup) child);
             } else if (child instanceof ScrollView && ((ScrollView) child).getChildCount() == 1
                     && ((ScrollView) child).getChildAt(0) instanceof ViewGroup) {
@@ -72,9 +75,15 @@ public final class Fluid {
     /** Baris daftar meluncur masuk, dijalankan setelah daftar selesai disusun. */
     public static void rowsIn(ViewGroup list) {
         if (list == null || off(list)) return;
+        final long deadline = SystemClock.uptimeMillis() + 1000;
         list.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
             @Override
             public boolean onPreDraw() {
+                // baris Settings bisa baru muncul beberapa frame kemudian: tunggu, jangan langsung menyerah
+                if (list.getChildCount() == 0 && SystemClock.uptimeMillis() < deadline) {
+                    list.postInvalidateOnAnimation();
+                    return true;
+                }
                 if (list.getViewTreeObserver().isAlive()) list.getViewTreeObserver().removeOnPreDrawListener(this);
                 for (int i = 0; i < list.getChildCount(); i++) itemIn(list.getChildAt(i), i);
                 return true;
