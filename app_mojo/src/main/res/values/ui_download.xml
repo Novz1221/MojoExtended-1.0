@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="ui_all_versions">All versions</string>
+ <string name="ui_pick_version">Pick a version…</string>
+ <string name="ui_no_match">No file for %1$s, showing all</string>
+</resources>
