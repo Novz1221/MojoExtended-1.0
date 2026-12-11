@@ -50,7 +50,25 @@ import git.artdeell.mojo.tasks.AsyncVersionList;
 import git.artdeell.mojo.tasks.mojson.MoJsonDownloader;
 import git.artdeell.mojo.utils.NotificationUtils;
 
-public class LauncherActivity extends BaseActivity {
+public class LauncherActivity extends BaseActivity implements androidx.preference.PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
+
+    /** Sub-menu Settings dibuka dengan animasi fluid yang sama seperti layar lain. */
+    @Override
+    public boolean onPreferenceStartFragment(@NonNull androidx.preference.PreferenceFragmentCompat caller,
+                                             @NonNull androidx.preference.Preference pref) {
+        FragmentManager manager = getSupportFragmentManager();
+        if (manager.isStateSaved() || pref.getFragment() == null) return false;
+        Fragment fragment = manager.getFragmentFactory().instantiate(getClassLoader(), pref.getFragment());
+        fragment.setArguments(pref.getExtras());
+        manager.beginTransaction()
+                .setReorderingAllowed(true)
+                .setCustomAnimations(R.anim.fluid_screen_in, R.anim.fluid_screen_out,
+                        R.anim.fluid_screen_in, R.anim.fluid_screen_out)
+                .replace(((View) caller.requireView().getParent()).getId(), fragment)
+                .addToBackStack(null)
+                .commit();
+        return true;
+    }
     public static final String SETTING_FRAGMENT_TAG = "SETTINGS_FRAGMENT";
 
     private FragmentContainerView mFragmentView;
