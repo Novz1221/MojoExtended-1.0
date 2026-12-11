@@ -1,5 +1,9 @@
 package git.artdeell.mojo.utils;
 
+import android.content.Context;
+import android.util.Log;
+import android.widget.Toast;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -10,9 +14,15 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import com.kdt.mcgui.ProgressLayout;
 
 import git.artdeell.mojo.Architecture;
 import git.artdeell.mojo.BuildConfig;
+import git.artdeell.mojo.MojoApplication;
+import git.artdeell.mojo.R;
+import git.artdeell.mojo.prefs.LauncherPreferences;
 import git.artdeell.mojo.Tools;
 
 /**
@@ -52,7 +62,8 @@ public final class VulkanShaderLibs {
     }
 
     /** Unduh semua pustaka. Dipanggil dari thread background. */
-    public static void download(Tools.DownloaderFeedback feedback) throws IOException {
+    public static synchronized void download(Tools.DownloaderFeedback feedback) throws IOException {
+        if (isDownloaded()) return; // sudah diunduh oleh pemanggil lain
         String abi = abiFolder();
         if (abi == null) throw new IOException("Arsitektur perangkat tidak didukung");
 
@@ -100,6 +111,40 @@ public final class VulkanShaderLibs {
         } finally {
             deleteRecursive(tmpDir);
         }
+    }
+
+    private static final String PREF_OPT_OUT = "vkShaderLibsOptOut";
+    private static final AtomicBoolean AUTO_RUNNING = new AtomicBoolean();
+
+    /** Dicatat saat pengguna mematikan tombolnya, supaya tidak diunduh ulang otomatis. */
+    public static void setOptOut(boolean optOut) {
+        LauncherPreferences.DEFAULT_PREF.edit().putBoolean(PREF_OPT_OUT, optOut).apply();
+    }
+
+    /** Unduh di latar belakang saat launcher dibuka, kalau belum ada. Gagal = dicoba lagi lain kali. */
+    public static void autoDownload(Context context) {
+        if (abiFolder() == null || isDownloaded()
+                || LauncherPreferences.DEFAULT_PREF.getBoolean(PREF_OPT_OUT, false)
+                || !AUTO_RUNNING.compareAndSet(false, true)) return;
+        Context app = context.getApplicationContext();
+        ProgressLayout.setProgress(ProgressLayout.VULKAN_LIBS, 0, R.string.vkshaderlibs_download_message);
+        MojoApplication.sExecutorService.execute(() -> {
+            try {
+                int[] last = {-1};
+                download((curr, max) -> {
+                    int percent = max > 0 ? (int) (100L * curr / max) : 0;
+                    if (percent == last[0]) return;
+                    last[0] = percent;
+                    ProgressLayout.setProgress(ProgressLayout.VULKAN_LIBS, percent, R.string.vkshaderlibs_download_message);
+                });
+            } catch (IOException | RuntimeException e) {
+                Log.w("VulkanShaderLibs", "Unduhan otomatis gagal", e);
+                Tools.runOnUiThread(() -> Toast.makeText(app, R.string.vkshaderlibs_auto_failed, Toast.LENGTH_LONG).show());
+            } finally {
+                ProgressLayout.clearProgress(ProgressLayout.VULKAN_LIBS);
+                AUTO_RUNNING.set(false);
+            }
+        });
     }
 
     public static void delete() {

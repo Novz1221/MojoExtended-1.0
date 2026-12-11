@@ -202,6 +202,8 @@ public class LauncherActivity extends BaseActivity {
         mProgressLayout.observe(ProgressLayout.DOWNLOAD_VERSION_LIST);
         mProgressLayout.observe(ProgressLayout.INSTANCE_INSTALL);
         mProgressLayout.observe(ProgressLayout.DATA_MIGRATION);
+        mProgressLayout.observe(ProgressLayout.VULKAN_LIBS);
+        git.artdeell.mojo.utils.VulkanShaderLibs.autoDownload(this);
     }
 
     @Override

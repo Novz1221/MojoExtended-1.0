@@ -28,6 +28,7 @@ import git.artdeell.mojo.filemanager.ContentFiles;
 import git.artdeell.mojo.filemanager.ContentLoader;
 import git.artdeell.mojo.instances.Instance;
 import git.artdeell.mojo.instances.Instances;
+import git.artdeell.mojo.utils.Fluid;
 import git.artdeell.mojo.utils.M3Dialog;
 
 import java.io.File;
@@ -52,6 +53,11 @@ public class FileManagerFragment extends Fragment {
     private int mGeneration;
     private File mGameDir;
     private boolean mBusy;
+    /** Baris yang masih akan memainkan animasi masuk, sama seperti menu Download */
+    private static final int ENTRANCE_ROWS = 8;
+    private boolean mEntrancePending;
+    private int mAnimLeft;
+    private String mPopName;
     private final List<ContentLoader.Item> mAll = new ArrayList<>();
     private final List<ContentLoader.Item> mShown = new ArrayList<>();
     private final Adapter mAdapter = new Adapter();
@@ -92,6 +98,10 @@ public class FileManagerFragment extends Fragment {
             view.findViewById(TAB_IDS[i]).setOnClickListener(v -> {
                 if (mTab == tab) return;
                 mTab = tab;
+                Fluid.pop(v);
+                mEntrancePending = true;
+                mAnimLeft = 0;
+                mPopName = null;
                 mSearch.setText("");
                 mAll.clear();
                 filter();
@@ -107,6 +117,10 @@ public class FileManagerFragment extends Fragment {
             if (mGameDir == null) toast(getString(R.string.no_instance));
             else if (!mBusy) mPicker.launch(new String[]{"*/*"});
         });
+
+        mEntrancePending = true;
+        Fluid.pressAll(view);
+        Fluid.staggerChildren((ViewGroup) view, 0);
     }
 
     @Override
@@ -139,6 +153,10 @@ public class FileManagerFragment extends Fragment {
                 mInstanceName.setText(gameDir == null ? getString(R.string.no_instance) : getString(R.string.fm_instance, name));
                 mAll.clear();
                 mAll.addAll(items);
+                if (mEntrancePending) {
+                    mEntrancePending = false;
+                    mAnimLeft = ENTRANCE_ROWS;
+                }
                 filter();
             });
         });
@@ -168,6 +186,7 @@ public class FileManagerFragment extends Fragment {
         if (mBusy || mGameDir == null) return;
         try {
             ContentFiles.toggle(mGameDir, mTab, item.entry);
+            mPopName = item.entry.name();
         } catch (IOException e) {
             toast(e.getMessage());
         }
@@ -272,6 +291,20 @@ public class FileManagerFragment extends Fragment {
             holder.toggle.setBackgroundResource(item.entry.enabled ? R.drawable.fm_on : R.drawable.fm_off);
             holder.toggle.setOnClickListener(v -> toggle(item));
             holder.delete.setOnClickListener(v -> confirmDelete(item));
+            Fluid.pressAll(holder.itemView);
+            holder.toggle.animate().cancel();
+            holder.toggle.setScaleX(1f);
+            holder.toggle.setScaleY(1f);
+            if (item.entry.name().equals(mPopName)) {
+                mPopName = null;
+                Fluid.pop(holder.toggle);
+            }
+            if (mAnimLeft > 0) {
+                mAnimLeft--;
+                Fluid.itemIn(holder.itemView, position);
+            } else {
+                Fluid.settle(holder.itemView);
+            }
         }
 
         @Override

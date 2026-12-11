@@ -101,6 +101,7 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
         SwitchPreferenceCompat vkLibs = requirePreference("vkShaderLibs", SwitchPreferenceCompat.class);
         vkLibs.setChecked(git.artdeell.mojo.utils.VulkanShaderLibs.isDownloaded());
         vkLibs.setOnPreferenceChangeListener((pref, newValue) -> {
+            git.artdeell.mojo.utils.VulkanShaderLibs.setOptOut(!Boolean.TRUE.equals(newValue));
             if (Boolean.TRUE.equals(newValue)) {
                 if (git.artdeell.mojo.utils.VulkanShaderLibs.isDownloaded()) return true;
                 runDownload(R.string.vkshaderlibs_download_title, R.string.vkshaderlibs_download_message,

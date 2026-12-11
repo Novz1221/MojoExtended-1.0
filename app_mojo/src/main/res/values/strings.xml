@@ -588,7 +588,7 @@
     <string name="download_done">Download complete</string>
     <string name="download_failed">Download failed. Check your internet connection and try again.</string>
     <string name="preference_vkshaderlibs_title">Vulkan shader libraries (shaderc &amp; spvc)</string>
-    <string name="preference_vkshaderlibs_description">Needed by VulkanMod and Zink. Downloaded the first time you turn this on; turning it off deletes the files.</string>
+    <string name="preference_vkshaderlibs_description">Needed by VulkanMod and Zink. Downloaded automatically when the launcher opens; turning this off deletes the files and stops the automatic download.</string>
     <string name="vkshaderlibs_download_title">Vulkan shader libraries</string>
     <string name="vkshaderlibs_download_message">Downloading shaderc and spvc…</string>
 
