@@ -98,6 +98,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     private ControlLayout mControlLayout;
     private HotbarView mHotbarView;
     private View mLoadingScreen;
+    private git.artdeell.mojo.social.MusicOverlay mMusic;
     private GameRenderer mGameRenderer;
 
     Instance instance;
@@ -258,6 +259,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                      case 2: dialogSendCustomKey(); break;
                      case 3: openQuickSettings(); break;
                      case 4: openCustomControls(); break;
+                     case 5: toggleMusic(); break;
                 }
                 drawerLayout.closeDrawers();
             };
@@ -282,6 +284,17 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             });
         } catch (Throwable e) {
             Tools.showError(this, e, true);
+        }
+    }
+
+    private void toggleMusic() {
+        try {
+            if (mMusic == null) {
+                mMusic = new git.artdeell.mojo.social.MusicOverlay(this, (android.view.ViewGroup) findViewById(android.R.id.content));
+            }
+            mMusic.toggle();
+        } catch (Throwable t) {
+            Tools.showError(this, t);
         }
     }
 
@@ -369,6 +382,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     protected void onDestroy() {
+        if (mMusic != null) mMusic.hide();
         try {
             git.artdeell.mojo.webbridge.WebBridgeServer.clearActivity(this);
         } catch (Throwable ignored) { }

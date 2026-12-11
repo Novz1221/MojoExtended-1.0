@@ -605,4 +605,5 @@
     <string name="cursor_saved">Custom cursor set: %1$s</string>
     <string name="cursor_reset_done">Cursor reset to default</string>
     <string name="cursor_import_failed">Failed to set cursor: %1$s</string>
+    <string name="menu_music">Music</string>
 </resources>
