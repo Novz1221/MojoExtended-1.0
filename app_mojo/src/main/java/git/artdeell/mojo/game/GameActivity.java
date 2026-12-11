@@ -10,7 +10,7 @@ import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_VIRTUAL_MOUSE_STA
 import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_ZINK_PREFER_SYSTEM_DRIVER;
 
 import android.app.Activity;
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -448,6 +448,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     private void openLogOutput() {
         loggerView.setVisibility(View.VISIBLE);
+        git.artdeell.mojo.utils.Fluid.screenIn(loggerView);
     }
 
     private void openQuickSettings() {
@@ -550,6 +551,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     public void onClickedMenu() {
         drawerLayout.openDrawer(navDrawer);
         navDrawer.requestLayout();
+        git.artdeell.mojo.utils.Fluid.rowsIn(navDrawer);
     }
 
     @Override

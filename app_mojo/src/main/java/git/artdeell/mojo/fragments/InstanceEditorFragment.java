@@ -44,6 +44,7 @@ import git.artdeell.mojo.multirt.Runtime;
 import git.artdeell.mojo.instances.InstanceIconProvider;
 import git.artdeell.mojo.utils.profiles.VersionSelectorDialog;
 import git.artdeell.mojo.utils.CropperUtils;
+import git.artdeell.mojo.utils.LoadingScreenStyle;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -68,6 +69,12 @@ public class InstanceEditorFragment extends Fragment implements CropperUtils.Cro
     private final ActivityResultLauncher<?> mCropperLauncher = CropperUtils.registerCropper(this, this);
 
     private List<String> mRenderNames;
+
+    private TextView mLoadingField;
+    private Button mLoadingPick, mLoadingClear;
+    private boolean mCopyingVideo;
+    private final ActivityResultLauncher<String> mLoadingVideoLauncher =
+            registerForActivityResult(new ActivityResultContracts.GetContent(), this::saveLoadingVideo);
 
     public InstanceEditorFragment(){
         super(R.layout.fragment_instance_editor);
@@ -103,6 +110,17 @@ public class InstanceEditorFragment extends Fragment implements CropperUtils.Cro
         });
 
         mExportMrpackButton.setOnClickListener(v -> startMrpackExport());
+
+        mLoadingPick.setOnClickListener(v -> mLoadingVideoLauncher.launch("video/*"));
+        mLoadingField.setOnClickListener(v -> {
+            if (!mCopyingVideo) mLoadingVideoLauncher.launch("video/*");
+        });
+        mLoadingClear.setOnClickListener(v -> {
+            if (!LoadingScreenStyle.clearInstanceVideo(mInstance)) {
+                Toast.makeText(v.getContext(), R.string.instance_loading_failed, Toast.LENGTH_LONG).show();
+            }
+            updateLoadingViews();
+        });
 
         mDeleteButton.setOnClickListener(v -> {
             DeleteConfirmDialogFragment dialogFragment = new DeleteConfirmDialogFragment();
@@ -190,6 +208,37 @@ public class InstanceEditorFragment extends Fragment implements CropperUtils.Cro
         mDefaultName.setText(nullToEmpty(instance.name));
         mDefaultControl.setText(mSelectedControlLayout == null ? nullToEmpty(instance.controlLayout) : mSelectedControlLayout);
         mSharedDataCheckbox.setChecked(instance.sharedData);
+        updateLoadingViews();
+    }
+
+    private void updateLoadingViews() {
+        boolean has = LoadingScreenStyle.hasInstanceVideo(mInstance);
+        mLoadingField.setText(mCopyingVideo ? getString(R.string.instance_loading_copying)
+                : has ? LoadingScreenStyle.INSTANCE_VIDEO_NAME : "");
+        mLoadingClear.setVisibility(has && !mCopyingVideo ? View.VISIBLE : View.GONE);
+        // selama menyalin, folder instance tidak boleh diganti nama, dihapus, atau diekspor
+        for (Button button : new Button[]{mLoadingPick, mSaveButton, mDeleteButton, mExportMrpackButton}) {
+            button.setEnabled(!mCopyingVideo);
+        }
+    }
+
+    private void saveLoadingVideo(@Nullable Uri uri) {
+        if (uri == null) return;
+        // instance bisa belum dimuat kalau layar baru dibuat ulang setelah pemilih file
+        Instance instance = mInstance != null ? mInstance : Instances.loadSelectedInstance();
+        if (instance == null) return;
+        Context app = requireContext().getApplicationContext();
+        mCopyingVideo = true;
+        if (mLoadingField != null && mInstance != null) updateLoadingViews();
+        MojoApplication.sExecutorService.execute(() -> {
+            boolean saved = LoadingScreenStyle.saveInstanceVideo(app, uri, instance);
+            Tools.runOnUiThread(() -> {
+                mCopyingVideo = false;
+                Toast.makeText(app, saved ? R.string.instance_loading_saved : R.string.instance_loading_failed,
+                        Toast.LENGTH_LONG).show();
+                if (getView() != null && mInstance != null) updateLoadingViews();
+            });
+        });
     }
 
     private String exportName() {
@@ -264,6 +313,9 @@ public class InstanceEditorFragment extends Fragment implements CropperUtils.Cro
         mVersionSelectButton = view.findViewById(R.id.vprof_editor_version_button);
         mInstanceIcon = view.findViewById(R.id.vprof_editor_instance_icon);
         mSharedDataCheckbox = view.findViewById(R.id.vprof_editor_data_checkbox_container);
+        mLoadingField = view.findViewById(R.id.vprof_editor_loading_field);
+        mLoadingPick = view.findViewById(R.id.vprof_editor_loading_pick);
+        mLoadingClear = view.findViewById(R.id.vprof_editor_loading_clear);
     }
 
     private void save(){

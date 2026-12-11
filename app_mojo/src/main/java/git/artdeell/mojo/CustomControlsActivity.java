@@ -45,7 +45,10 @@ public class CustomControlsActivity extends BaseActivity implements EditorExitab
 		mDrawerNavigationView = findViewById(R.id.customctrl_navigation_view);
 		View mPullDrawerButton = findViewById(R.id.drawer_button);
 
-		mPullDrawerButton.setOnClickListener(v -> mDrawerLayout.openDrawer(mDrawerNavigationView));
+		mPullDrawerButton.setOnClickListener(v -> {
+			mDrawerLayout.openDrawer(mDrawerNavigationView);
+			git.artdeell.mojo.utils.Fluid.rowsIn(mDrawerNavigationView);
+		});
 		mDrawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
 
 		mDrawerNavigationView.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1,getResources().getStringArray(R.array.menu_customcontrol_customactivity)));

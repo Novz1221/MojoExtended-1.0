@@ -1,5 +1,7 @@
 package git.artdeell.mojo;
 
+import git.artdeell.mojo.fragments.DownloadFragment;
+import androidx.annotation.Nullable;
 import static android.content.res.Configuration.ORIENTATION_PORTRAIT;
 import android.Manifest;
 import android.app.NotificationManager;
@@ -158,6 +160,17 @@ public class LauncherActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Animasi fluid untuk setiap layar yang dibuka. Didaftarkan sebelum setContentView supaya menu utama ikut.
+        getSupportFragmentManager().registerFragmentLifecycleCallbacks(new FragmentManager.FragmentLifecycleCallbacks() {
+            @Override
+            public void onFragmentViewCreated(@NonNull FragmentManager fm, @NonNull Fragment f,
+                                              @NonNull View v, @Nullable Bundle state) {
+                // Download dan Manage File sudah punya animasi sendiri; halaman login web tidak dianimasikan
+                if (f instanceof DownloadFragment || f instanceof git.artdeell.mojo.fragments.FileManagerFragment
+                        || f instanceof androidx.fragment.app.DialogFragment || v instanceof android.webkit.WebView) return;
+                git.artdeell.mojo.utils.Fluid.screenIn(v);
+            }
+        }, true);
         setContentView(R.layout.activity_mojo_ui);
         MoJsonDownloader.prepareSubstitutionMap(getAssets());
 

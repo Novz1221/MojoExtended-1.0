@@ -3,9 +3,13 @@ package git.artdeell.mojo.utils;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.widget.AbsListView;
+import android.widget.Button;
+import android.widget.CompoundButton;
+import android.widget.ImageButton;
 import android.widget.EditText;
 import android.widget.ScrollView;
 
@@ -32,6 +36,64 @@ public final class Fluid {
         if (root instanceof ViewGroup && !(root instanceof RecyclerView)) {
             ViewGroup group = (ViewGroup) root;
             for (int i = 0; i < group.getChildCount(); i++) pressAll(group.getChildAt(i));
+        }
+    }
+
+    /** Animasi membuka layar apa pun: isi muncul berurutan, baris daftar meluncur, tombol membal. */
+    public static void screenIn(View root) {
+        if (root == null || off(root)) return;
+        pressButtons(root);
+        if (root instanceof RecyclerView || root instanceof AbsListView) {
+            rowsIn((ViewGroup) root);
+            return;
+        }
+        if (root instanceof ViewGroup) enterContent((ViewGroup) root, new int[]{0});
+        else enter(root, 0);
+    }
+
+    private static void enterContent(ViewGroup group, int[] index) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            // garis/latar polos dan view yang sengaja transparan dibiarkan apa adanya
+            if (child.getClass() == View.class || child.getVisibility() != View.VISIBLE || child.getAlpha() < 1f) continue;
+            if (child instanceof RecyclerView || child instanceof AbsListView) {
+                rowsIn((ViewGroup) child);
+            } else if (child instanceof ScrollView && ((ScrollView) child).getChildCount() == 1
+                    && ((ScrollView) child).getChildAt(0) instanceof ViewGroup) {
+                enterContent((ViewGroup) ((ScrollView) child).getChildAt(0), index);
+            } else if (group.getChildCount() == 1 && child instanceof ViewGroup) {
+                enterContent((ViewGroup) child, index);
+            } else {
+                enter(child, index[0]++);
+            }
+        }
+    }
+
+    /** Baris daftar meluncur masuk, dijalankan setelah daftar selesai disusun. */
+    public static void rowsIn(ViewGroup list) {
+        if (list == null || off(list)) return;
+        list.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                if (list.getViewTreeObserver().isAlive()) list.getViewTreeObserver().removeOnPreDrawListener(this);
+                for (int i = 0; i < list.getChildCount(); i++) itemIn(list.getChildAt(i), i);
+                return true;
+            }
+        });
+        list.invalidate();
+    }
+
+    /** Efek tekan hanya untuk tombol, supaya touch listener milik view lain tidak tertimpa. */
+    public static void pressButtons(View root) {
+        if (root == null || off(root)) return;
+        if ((root instanceof Button && !(root instanceof CompoundButton)) || root instanceof ImageButton) {
+            if (root.getTag(R.id.fluid_pressed) == null) {
+                root.setTag(R.id.fluid_pressed, Boolean.TRUE);
+                root.setOnTouchListener(Fluid::onPressTouch);
+            }
+        } else if (root instanceof ViewGroup && !(root instanceof RecyclerView)) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) pressButtons(group.getChildAt(i));
         }
     }
 

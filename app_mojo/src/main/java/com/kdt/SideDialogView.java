@@ -10,6 +10,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.widget.Button;
 import android.widget.TextView;
 
@@ -156,9 +157,13 @@ public abstract class SideDialogView {
         // To avoid UI sizing issue when the dialog is not fully inflated
         onAppear();
         ViewGroup parent = getParent();
+        final boolean opening = !mDisplaying;
         mScrollView.post(()->{
             if(mDialogLayout == null) return;
             if(mSideDialogAnimator == null) throw new RuntimeException("Unexpected side animator state when dialog is inflated");
+            // meluncur masuk dengan sedikit pantulan, isinya muncul berurutan
+            mSideDialogAnimator.setInterpolator(new OvershootInterpolator(0.8f));
+            if (opening) git.artdeell.mojo.utils.Fluid.screenIn(mDialogContent);
             if (fromRight) {
                 if (!mDisplaying || !isAtRight()) {
                     mSideDialogAnimator.setFloatValues(parent.getWidth(), parent.getWidth() - mScrollView.getWidth() - mMargin);
@@ -202,6 +207,7 @@ public abstract class SideDialogView {
         }
 
         mDisplaying = false;
+        mSideDialogAnimator.setInterpolator(new AccelerateDecelerateInterpolator());
         if (isAtRight())
             mSideDialogAnimator.setFloatValues(getParent().getWidth() - mDialogLayout.getWidth() - mMargin, getParent().getWidth());
         else

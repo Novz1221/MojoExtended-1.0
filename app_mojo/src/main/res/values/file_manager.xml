@@ -15,4 +15,8 @@
     <string name="fm_delete_message">File akan dihapus permanen.</string>
     <string name="fm_delete_world">World ini akan dihapus permanen dan tidak bisa dikembalikan.</string>
     <string name="vkshaderlibs_auto_failed">Vulkan shader library gagal diunduh, dicoba lagi saat launcher dibuka</string>
+    <string name="instance_loading_title">Custom loading game (video)</string>
+    <string name="instance_loading_copying">Menyalin video…</string>
+    <string name="instance_loading_saved">Video loading disimpan</string>
+    <string name="instance_loading_failed">Gagal menyimpan video (maksimal 150 MB)</string>
 </resources>

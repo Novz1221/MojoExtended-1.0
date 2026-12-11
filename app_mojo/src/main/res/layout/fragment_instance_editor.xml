@@ -243,6 +243,51 @@
                 app:layout_constraintEnd_toEndOf="@id/vprof_editor_instance_renderer"
                 app:layout_constraintTop_toTopOf="@id/vprof_editor_instance_renderer" />
 
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/instance_loading_title"
+                app:layout_constraintBottom_toTopOf="@+id/vprof_editor_loading_field"
+                app:layout_constraintStart_toStartOf="@+id/vprof_editor_loading_field" />
+
+            <TextView
+                android:id="@+id/vprof_editor_loading_field"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="32dp"
+                android:layout_marginEnd="@dimen/padding_medium"
+                android:background="@drawable/background_line"
+                android:ellipsize="end"
+                android:gravity="center_vertical"
+                android:hint="@string/use_global_default"
+                android:paddingHorizontal="@dimen/padding_heavy"
+                android:singleLine="true"
+                android:textSize="@dimen/_13ssp"
+                app:layout_constraintEnd_toStartOf="@+id/vprof_editor_loading_clear"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@+id/vprof_editor_instance_renderer" />
+
+            <Button
+                android:id="@+id/vprof_editor_loading_clear"
+                android:layout_width="wrap_content"
+                android:layout_height="0dp"
+                android:layout_marginEnd="@dimen/padding_medium"
+                android:paddingHorizontal="@dimen/padding_large"
+                android:text="@string/global_delete"
+                android:visibility="gone"
+                app:layout_constraintBottom_toBottomOf="@+id/vprof_editor_loading_field"
+                app:layout_constraintEnd_toStartOf="@+id/vprof_editor_loading_pick"
+                app:layout_constraintTop_toTopOf="@+id/vprof_editor_loading_field" />
+
+            <Button
+                android:id="@+id/vprof_editor_loading_pick"
+                android:layout_width="wrap_content"
+                android:layout_height="0dp"
+                android:paddingHorizontal="@dimen/padding_large"
+                android:text="@string/global_select"
+                app:layout_constraintBottom_toBottomOf="@+id/vprof_editor_loading_field"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="@+id/vprof_editor_loading_field" />
 
         </androidx.constraintlayout.widget.ConstraintLayout>
     </ScrollView>
