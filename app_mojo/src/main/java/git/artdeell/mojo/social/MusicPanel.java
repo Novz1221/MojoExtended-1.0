@@ -171,120 +171,92 @@ public final class MusicPanel {
 
     // ------------------------------------------------------------------ kartu pemutar
 
+    private ImageView btnHeart;
+
+    /** Kartu pemutar ringkas: [playlist][cari] / sampul + judul + artis / penggeser / prev play next ulang suka. */
     private LinearLayout buildPlayer() {
         LinearLayout col = new LinearLayout(act);
         col.setOrientation(LinearLayout.VERTICAL);
 
-        // judul + tombol cari di pojok kanan atas
+        // tombol playlist dan cari di kanan atas
         LinearLayout head = new LinearLayout(act);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView close = circle(R.drawable.ic_m3_close, 36, 0xFFE8003B, 0xFFFFFFFF, v -> {
-            if (onClose != null) onClose.run();
-        });
-        head.addView(close, new LinearLayout.LayoutParams(dp(36), dp(36)));
-        TextView ttl = label("MUSIK", 20, C_TITLE, true);
-        ttl.setPadding(dp(10), 0, 0, 0);
-        head.addView(ttl);
-        head.addView(new View(act), new LinearLayout.LayoutParams(0, 1, 1f));
-        // urutan di kanan: playlist, volume, cari
-        ImageView list = circle(R.drawable.ic_music_playlist, 36, C_BTN, 0xFFFFFFFF, v -> showPlaylist());
-        head.addView(list, btnLp(36, 0));
-        ImageView vol = circle(R.drawable.ic_music_volume, 36, C_BTN, 0xFFFFFFFF, v -> toggleVolume());
-        head.addView(vol, btnLp(36, 6));
-        ImageView search = circle(R.drawable.ic_m3_search, 36, C_BTN, 0xFFFFFFFF, v -> showSearch());
-        head.addView(search, btnLp(36, 6));
+        head.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        ImageView list = circle(R.drawable.ic_music_playlist, 34, 0xFF9A9A9A, 0xFFD3DEB0, v -> showPlaylist());
+        head.addView(list, btnLp(34, 0));
+        ImageView search = circle(R.drawable.ic_m3_search, 34, 0xFF9A9A9A, 0xFF4A4A4A, v -> showSearch());
+        head.addView(search, btnLp(34, 8));
         col.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
-        // pengatur volume musik: muncul di bawah judul saat tombol suara diketuk
+        // pengatur volume (tidak ada tombolnya di kartu ringkas; tetap dibuat agar kode lama aman)
         volumeRow = buildVolumeRow();
-        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(-1, -2);
-        vlp.topMargin = dp(8);
-        col.addView(volumeRow, vlp);
+        volumeRow.setVisibility(View.GONE);
 
-        // kartu
-        LinearLayout card = new LinearLayout(act);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(bg(C_CARD, 16));
-        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(-1, 0, 1f);
-        cardLp.topMargin = dp(8);
-        col.addView(card, cardLp);
-
-        // sampul dengan gradasi cyan ke warna kartu
+        LinearLayout info = new LinearLayout(act);
+        info.setGravity(Gravity.CENTER_VERTICAL);
         FrameLayout coverFrame = new FrameLayout(act);
-        GradientDrawable grad = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{C_COVER_TOP, C_CARD});
-        coverFrame.setBackground(grad);
-        final int radius = dp(16);
+        coverFrame.setBackground(bg(C_COVER_TOP, 6));
+        final int radius = dp(6);
         coverFrame.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View v, Outline o) {
-                // bagian bawah dibuat keluar dari tampilan supaya hanya sudut atas yang membulat
-                o.setRoundRect(0, 0, v.getWidth(), v.getHeight() + radius, radius);
+                o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), radius);
             }
         });
         coverFrame.setClipToOutline(true);
         cover = new ImageView(act);
         cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
         coverFrame.addView(cover, new FrameLayout.LayoutParams(-1, -1));
-        View fade = new View(act);
-        fade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x00000000, C_CARD}));
-        coverFrame.addView(fade, new FrameLayout.LayoutParams(-1, -1));
-        coverHint = label("", 16, 0xFFFFFFFF, false);
-        coverHint.setGravity(Gravity.CENTER);
-        coverFrame.addView(coverHint, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
-        lyricBox = new LinearLayout(act);
-        lyricBox.setOrientation(LinearLayout.VERTICAL);
-        lyricBox.setGravity(Gravity.CENTER_HORIZONTAL);
-        lyricBox.setPadding(dp(12), 0, dp(12), dp(4));
-        lyricBox.setVisibility(View.GONE);
-        lyricNow = label("", 16, 0xFFFFFFFF, false);
-        lyricNow.setGravity(Gravity.CENTER);
-        lyricNow.setMaxLines(2);
-        lyricNow.setEllipsize(TextUtils.TruncateAt.END);
-        lyricNow.setShadowLayer(dp(3), 0, 0, 0xFF000000);
-        lyricNext = label("", 12, 0xB0FFFFFF, false);
-        lyricNext.setGravity(Gravity.CENTER);
-        lyricNext.setMaxLines(1);
-        lyricNext.setEllipsize(TextUtils.TruncateAt.END);
-        lyricNext.setShadowLayer(dp(3), 0, 0, 0xFF000000);
-        lyricBox.addView(lyricNow, new LinearLayout.LayoutParams(-1, -2));
-        lyricBox.addView(lyricNext, new LinearLayout.LayoutParams(-1, -2));
-        coverFrame.addView(lyricBox, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
-        card.addView(coverFrame, new LinearLayout.LayoutParams(-1, 0, 1f));
+        coverHint = label("", 10, 0xFFFFFFFF, false);
+        coverHint.setVisibility(View.GONE);
+        coverFrame.addView(coverHint, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        info.addView(coverFrame, new LinearLayout.LayoutParams(dp(40), dp(40)));
 
-        title = label("", 18, C_TEXT, true);
+        LinearLayout texts = new LinearLayout(act);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        title = label("", 14, 0xFFF2F2F2, true);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
-        tl.leftMargin = dp(14);
-        tl.rightMargin = dp(14);
-        card.addView(title, tl);
-        artist = label("", 13, C_SUB, true);
-        artist.setMaxLines(3);
+        artist = label("", 11, C_SUB, true);
+        artist.setMaxLines(2);
         artist.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2);
-        al.leftMargin = dp(14);
-        al.rightMargin = dp(14);
-        card.addView(artist, al);
+        texts.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        texts.addView(artist, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams tx = new LinearLayout.LayoutParams(0, -2, 1f);
+        tx.leftMargin = dp(10);
+        info.addView(texts, tx);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(-1, -2);
+        il.topMargin = dp(2);
+        col.addView(info, il);
 
-        // penggeser waktu: menit:detik — slider — durasi
-        LinearLayout seekRow = new LinearLayout(act);
-        seekRow.setGravity(Gravity.CENTER_VERTICAL);
-        seekRow.setPadding(dp(10), 0, dp(10), 0);
-        timeNow = label("0:00", 11, C_SUB, false);
-        timeTotal = label("0:00", 11, C_SUB, false);
+        // lirik: baris kecil di bawah info, hanya tampil kalau liriknya ada
+        lyricBox = new LinearLayout(act);
+        lyricBox.setOrientation(LinearLayout.VERTICAL);
+        lyricBox.setPadding(0, dp(4), 0, 0);
+        lyricBox.setVisibility(View.GONE);
+        lyricNow = label("", 12, 0xFFFFFFFF, false);
+        lyricNow.setMaxLines(2);
+        lyricNow.setEllipsize(TextUtils.TruncateAt.END);
+        lyricNext = label("", 10, 0xB0FFFFFF, false);
+        lyricNext.setMaxLines(1);
+        lyricNext.setEllipsize(TextUtils.TruncateAt.END);
+        lyricBox.addView(lyricNow, new LinearLayout.LayoutParams(-1, -2));
+        lyricBox.addView(lyricNext, new LinearLayout.LayoutParams(-1, -2));
+        col.addView(lyricBox, new LinearLayout.LayoutParams(-1, -2));
+
+        // penggeser waktu
         seek = new SeekBar(act);
         seek.setMax(1000);
-        seek.setPadding(dp(8), 0, dp(8), 0);
-        seek.setProgressTintList(android.content.res.ColorStateList.valueOf(C_BLUE));
+        seek.setPadding(dp(4), 0, dp(4), 0);
+        seek.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFFE6E6E6));
         GradientDrawable thumb = new GradientDrawable();
         thumb.setShape(GradientDrawable.OVAL);
-        thumb.setColor(C_BLUE);
-        thumb.setSize(dp(14), dp(14));
+        thumb.setColor(0xFFF2F2F2);
+        thumb.setSize(dp(12), dp(12));
         seek.setThumb(thumb);
         seek.setSplitTrack(false);
-        seek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(C_ROW));
+        seek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF6A6A6A));
+        timeNow = label("0:00", 9, C_SUB, false);
+        timeTotal = label("0:00", 9, C_SUB, false);
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
@@ -303,37 +275,51 @@ public final class MusicPanel {
                 if (total > 0) player.seekTo((int) (sb.getProgress() / 1000.0 * total));
             }
         });
-        seekRow.addView(timeNow, new LinearLayout.LayoutParams(-2, -2));
-        seekRow.addView(seek, new LinearLayout.LayoutParams(0, dp(24), 1f));
-        seekRow.addView(timeTotal, new LinearLayout.LayoutParams(-2, -2));
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
-        sl.topMargin = dp(2);
-        card.addView(seekRow, sl);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, dp(22));
+        sl.topMargin = dp(8);
+        col.addView(seek, sl);
+        LinearLayout times = new LinearLayout(act);
+        times.setPadding(dp(4), 0, dp(4), 0);
+        times.addView(timeNow, new LinearLayout.LayoutParams(0, -2, 1f));
+        times.addView(timeTotal, new LinearLayout.LayoutParams(-2, -2));
+        col.addView(times, new LinearLayout.LayoutParams(-1, -2));
 
-        // [ulang]  prev / play-pause / next  — tombol ulang di kiri bawah, tidak menimpa tombol lain
+        // prev, play/pause, next, ulang, suka: ikon putih polos, tersebar rata
         LinearLayout controls = new LinearLayout(act);
         controls.setGravity(Gravity.CENTER_VERTICAL);
-        btnRepeat = circle(R.drawable.ic_music_repeat, 28, C_BTN, 0xFFFFFFFF, v -> player.setRepeat(!player.isRepeat()));
-        controls.addView(btnRepeat, new LinearLayout.LayoutParams(dp(28), dp(28)));
-        controls.addView(new View(act), new LinearLayout.LayoutParams(0, 1, 1f));
-        ImageView prev = circle(R.drawable.ic_music_prev, 32, C_BTN, 0xFFFFFFFF, v -> player.prev());
-        btnPlay = circle(R.drawable.ic_music_play, 44, C_BTN, 0xFFFFFFFF, v -> onPlayPause());
-        ImageView next = circle(R.drawable.ic_music_next, 32, C_BTN, 0xFFFFFFFF, v -> player.next());
-        controls.addView(prev, new LinearLayout.LayoutParams(dp(32), dp(32)));
-        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(dp(44), dp(44));
-        pl.leftMargin = dp(6);
-        pl.rightMargin = dp(6);
-        controls.addView(btnPlay, pl);
-        controls.addView(next, new LinearLayout.LayoutParams(dp(32), dp(32)));
-        controls.addView(new View(act), new LinearLayout.LayoutParams(0, 1, 1f));
-        controls.addView(new View(act), new LinearLayout.LayoutParams(dp(28), 1)); // penyeimbang agar tombol tengah benar-benar di tengah
+        ImageView prev = plainIcon(R.drawable.ic_music_prev, v -> player.prev());
+        btnPlay = plainIcon(R.drawable.ic_music_play, v -> onPlayPause());
+        ImageView next = plainIcon(R.drawable.ic_music_next, v -> player.next());
+        btnRepeat = plainIcon(R.drawable.ic_music_repeat, v -> player.setRepeat(!player.isRepeat()));
+        btnHeart = plainIcon(R.drawable.ic_music_heart, v -> toggleFavorite());
+        for (ImageView iv : new ImageView[]{prev, btnPlay, next, btnRepeat, btnHeart}) {
+            controls.addView(iv, new LinearLayout.LayoutParams(0, dp(36), 1f));
+        }
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
-        cl.leftMargin = dp(10);
-        cl.rightMargin = dp(10);
-        cl.topMargin = dp(2);
-        cl.bottomMargin = dp(8);
-        card.addView(controls, cl);
+        cl.topMargin = dp(10);
+        cl.bottomMargin = dp(2);
+        col.addView(controls, cl);
         return col;
+    }
+
+    private ImageView plainIcon(int icon, View.OnClickListener click) {
+        ImageView b = new ImageView(act);
+        b.setImageResource(icon);
+        b.setColorFilter(0xFFFFFFFF);
+        b.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        b.setPadding(dp(6), dp(6), dp(6), dp(6));
+        b.setClickable(true);
+        b.setOnClickListener(click);
+        pressFx(b, 0.86f);
+        return b;
+    }
+
+    /** Hati: simpan / buang lagu yang sedang diputar dari playlist. */
+    private void toggleFavorite() {
+        MusicTrack t = player.current();
+        if (t == null) return;
+        if (playlist.contains(t.id)) playlist.remove(t.id); else playlist.add(t);
+        refresh();
     }
 
     private void onPlayPause() {
@@ -347,18 +333,18 @@ public final class MusicPanel {
     /** Sinkronkan tampilan dengan status pemutar. */
     private void refresh() {
         MusicTrack t = player.current();
-        title.setText(t != null ? t.title : "BELUM ADA LAGU");
+        title.setText(t != null ? t.title : "Belum ada lagu");
         if (player.error() != null) {
             artist.setTextColor(C_ERROR);
-            artist.setTextSize(10);
-            artist.setMaxLines(8);
+            artist.setTextSize(9);
+            artist.setMaxLines(6);
             artist.setText(player.error());
         } else {
-            artist.setTextSize(13);
-            artist.setMaxLines(3);
+            artist.setTextSize(11);
+            artist.setMaxLines(2);
             artist.setTextColor(C_SUB);
             if (player.isLoading()) artist.setText(player.stage().isEmpty() ? "Memuat…" : player.stage());
-            else artist.setText(t != null ? t.artist : "Ketuk tombol cari untuk memilih lagu");
+            else artist.setText(t != null ? t.artist : "Ketuk tombol cari");
         }
         syncLyrics(t);
         String thumb = t != null ? YouTubeMusicApi.resize(t.thumb, 544) : "";
@@ -383,8 +369,10 @@ public final class MusicPanel {
         btnPlay.setImageResource(nowPlaying ? R.drawable.ic_music_pause : R.drawable.ic_music_play);
         btnPlay.setAlpha(player.isLoading() ? 0.5f : 1f);
         boolean rep = player.isRepeat();
-        btnRepeat.setBackground(circleBg(rep ? C_BLUE : C_BTN));
-        btnRepeat.setColorFilter(rep ? C_BLUE_TEXT : 0xFFFFFFFF);
+        btnRepeat.setColorFilter(rep ? C_BLUE : 0xFFFFFFFF);
+        boolean fav = t != null && playlist.contains(t.id);
+        btnHeart.setImageResource(fav ? R.drawable.ic_music_heart_filled : R.drawable.ic_music_heart);
+        btnHeart.setColorFilter(fav ? 0xFFFF6B8A : 0xFFFFFFFF);
         if (searchView.getVisibility() == View.VISIBLE) renderSearch();
         if (playlistView.getVisibility() == View.VISIBLE) renderPlaylist();
     }

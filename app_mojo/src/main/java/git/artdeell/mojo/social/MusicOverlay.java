@@ -18,7 +18,7 @@ import git.artdeell.mojo.R;
  * Musiknya tetap berjalan walau kartu ditutup (pemutarnya disimpan oleh MusicPlayer).
  */
 public final class MusicOverlay {
-    private static final int C_PANEL = 0xFF1F2128, C_PANEL_EDGE = 0xFF3A3D47;
+    private static final int C_PANEL = 0xFF3D3D3D;
 
     private final Activity act;
     private final ViewGroup host;
@@ -49,11 +49,10 @@ public final class MusicOverlay {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(C_PANEL);
         bg.setCornerRadius(18 * d);
-        bg.setStroke((int) (3 * d), C_PANEL_EDGE);
         panel.setBackground(bg);
         panel.setClickable(true); // sentuhan di kartu tidak boleh tembus ke game
         panel.setElevation(12 * d);
-        int pad = (int) (14 * d);
+        int pad = (int) (12 * d);
         panel.setPadding(pad, pad, pad, pad);
 
         View content = new MusicPanel(act, font)
@@ -75,8 +74,8 @@ public final class MusicOverlay {
         if (panel == null) return;
         DisplayMetrics dm = act.getResources().getDisplayMetrics();
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
-        lp.width = big ? (int) (dm.widthPixels * 0.46f) : Math.max((int) (dm.widthPixels * 0.36f), (int) (250 * dm.density));
-        lp.height = big ? (int) (dm.heightPixels * 0.94f) : (int) (dm.heightPixels * 0.90f);
+        lp.width = big ? (int) (dm.widthPixels * 0.46f) : Math.max((int) (dm.widthPixels * 0.39f), (int) (240 * dm.density));
+        lp.height = big ? (int) (dm.heightPixels * 0.94f) : ViewGroup.LayoutParams.WRAP_CONTENT;
         panel.setLayoutParams(lp);
     }
 

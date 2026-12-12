@@ -266,6 +266,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             navDrawer.setAdapter(gameActionArrayAdapter);
             navDrawer.setOnItemClickListener(gameActionClickListener);
             drawerLayout.closeDrawers();
+            showMusicCardOnStart();
 
             launcherGLView.setSurfaceReadyListener(() -> {
                 try {
@@ -287,12 +288,40 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         }
     }
 
+    private static final String PREF_MUSIC_CARD = "musicCardVisible";
+
+    private void ensureMusic() {
+        if (mMusic == null) {
+            mMusic = new git.artdeell.mojo.social.MusicOverlay(this, (android.view.ViewGroup) findViewById(android.R.id.content));
+        }
+    }
+
+    /** Kartu musik langsung tampil saat game dibuka, kecuali pemain menyembunyikannya lewat menu. */
+    private void showMusicCardOnStart() {
+        try {
+            boolean visible = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                    .getBoolean(PREF_MUSIC_CARD, true);
+            if (!visible) return;
+            findViewById(android.R.id.content).post(() -> {
+                try {
+                    if (isFinishing()) return;
+                    ensureMusic();
+                    mMusic.show();
+                } catch (Throwable t) {
+                    android.util.Log.e("Music", "Gagal menampilkan kartu musik", t);
+                }
+            });
+        } catch (Throwable t) {
+            android.util.Log.e("Music", "Gagal menyiapkan kartu musik", t);
+        }
+    }
+
     private void toggleMusic() {
         try {
-            if (mMusic == null) {
-                mMusic = new git.artdeell.mojo.social.MusicOverlay(this, (android.view.ViewGroup) findViewById(android.R.id.content));
-            }
+            ensureMusic();
             mMusic.toggle();
+            androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                    .edit().putBoolean(PREF_MUSIC_CARD, mMusic.isShown()).apply();
         } catch (Throwable t) {
             Tools.showError(this, t);
         }
