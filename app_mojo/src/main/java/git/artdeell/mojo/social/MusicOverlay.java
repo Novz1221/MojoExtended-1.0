@@ -65,8 +65,6 @@ public final class MusicOverlay {
         lp.setMargins(m, m, m, m);
         host.addView(panel, lp);
         size(false);
-        panel.setAlpha(0f);
-        panel.animate().alpha(1f).setDuration(160).start();
     }
 
     /** big = layar pencarian (lebih lebar dan tinggi), selain itu kartu pemutar kecil. */
@@ -74,7 +72,7 @@ public final class MusicOverlay {
         if (panel == null) return;
         DisplayMetrics dm = act.getResources().getDisplayMetrics();
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) panel.getLayoutParams();
-        lp.width = big ? (int) (dm.widthPixels * 0.46f) : Math.max((int) (dm.widthPixels * 0.39f), (int) (240 * dm.density));
+        lp.width = big ? (int) (dm.widthPixels * 0.46f) : Math.max((int) (dm.widthPixels * 0.28f), (int) (210 * dm.density));
         lp.height = big ? (int) (dm.heightPixels * 0.94f) : ViewGroup.LayoutParams.WRAP_CONTENT;
         panel.setLayoutParams(lp);
     }
@@ -83,6 +81,6 @@ public final class MusicOverlay {
         final FrameLayout p = panel;
         if (p == null) return;
         panel = null;
-        p.animate().alpha(0f).setDuration(120).withEndAction(() -> host.removeView(p)).start();
+        host.removeView(p);
     }
 }

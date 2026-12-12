@@ -259,14 +259,13 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                      case 2: dialogSendCustomKey(); break;
                      case 3: openQuickSettings(); break;
                      case 4: openCustomControls(); break;
-                     case 5: toggleMusic(); break;
                 }
                 drawerLayout.closeDrawers();
             };
             navDrawer.setAdapter(gameActionArrayAdapter);
             navDrawer.setOnItemClickListener(gameActionClickListener);
             drawerLayout.closeDrawers();
-            showMusicCardOnStart();
+            setupMusicCard();
 
             launcherGLView.setSurfaceReadyListener(() -> {
                 try {
@@ -288,42 +287,38 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         }
     }
 
-    private static final String PREF_MUSIC_CARD = "musicCardVisible";
-
     private void ensureMusic() {
         if (mMusic == null) {
             mMusic = new git.artdeell.mojo.social.MusicOverlay(this, (android.view.ViewGroup) findViewById(android.R.id.content));
         }
     }
 
-    /** Kartu musik langsung tampil saat game dibuka, kecuali pemain menyembunyikannya lewat menu. */
-    private void showMusicCardOnStart() {
-        try {
-            boolean visible = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
-                    .getBoolean(PREF_MUSIC_CARD, true);
-            if (!visible) return;
-            findViewById(android.R.id.content).post(() -> {
-                try {
-                    if (isFinishing()) return;
-                    ensureMusic();
-                    mMusic.show();
-                } catch (Throwable t) {
-                    android.util.Log.e("Music", "Gagal menampilkan kartu musik", t);
-                }
-            });
-        } catch (Throwable t) {
-            android.util.Log.e("Music", "Gagal menyiapkan kartu musik", t);
-        }
+    /** Kartu musik hanya tampil selama menu samping game terbuka; musiknya tetap jalan saat ditutup. */
+    private void setupMusicCard() {
+        drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
+            @Override
+            public void onDrawerSlide(View drawerView, float slideOffset) {
+                if (slideOffset > 0f) showMusic();
+            }
+
+            @Override
+            public void onDrawerOpened(View drawerView) {
+                showMusic();
+            }
+
+            @Override
+            public void onDrawerClosed(View drawerView) {
+                if (mMusic != null) mMusic.hide();
+            }
+        });
     }
 
-    private void toggleMusic() {
+    private void showMusic() {
         try {
             ensureMusic();
-            mMusic.toggle();
-            androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
-                    .edit().putBoolean(PREF_MUSIC_CARD, mMusic.isShown()).apply();
+            if (!mMusic.isShown()) mMusic.show();
         } catch (Throwable t) {
-            Tools.showError(this, t);
+            android.util.Log.e("Music", "Gagal menampilkan kartu musik", t);
         }
     }
 
