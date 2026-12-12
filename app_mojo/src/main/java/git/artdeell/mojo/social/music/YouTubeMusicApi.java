@@ -318,8 +318,7 @@ public final class YouTubeMusicApi {
         StringBuilder reasons = new StringBuilder();
         // Tahap 1: mesin Muzza (innertubex). Kalau unduhan ditolak (403 dsb), klien itu dilewati lalu
         // konfigurasi cipher dimuat ulang dan klien berikutnya dicoba, seperti InnerTubeXPlayer di Muzza.
-        // innertubex baru jalan di Android 6 (API 23) ke atas; di bawah itu langsung ke jalur VR/iOS di bawah.
-        for (int attempt = 0; attempt < (android.os.Build.VERSION.SDK_INT >= 23 ? 3 : 0); attempt++) {
+        for (int attempt = 0; attempt < 3; attempt++) {
             InnerTubeBridge.Resolved r = null;
             try {
                 if (stage != null) stage.onStage("Mengambil tautan lagu (Muzza)…");

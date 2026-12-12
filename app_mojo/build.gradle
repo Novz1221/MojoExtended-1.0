@@ -52,7 +52,7 @@ configurations {
 android {
     namespace 'git.artdeell.mojo'
 
-    compileSdk = 37 // innertubex mewajibkan compileSdk 37; targetSdk tetap 36, minSdk tetap 21
+    compileSdk = 37 // innertubex mewajibkan compileSdk 37; targetSdk tetap 36, minSdk 24
 
     lintOptions {
         abortOnError false
@@ -87,11 +87,11 @@ android {
         buildConfigField "String", "REPO_SLUG", "\"${project.findProperty('repoSlug') ?: 'OWNER/REPO'}\""
         buildConfigField "String", "REPO_BRANCH", "\"${project.findProperty('repoBranch') ?: 'main'}\""
         buildConfigField "String", "SFPEW_BASE_URL", "\"${project.findProperty('sfpewBaseUrl') ?: 'https://raw.githubusercontent.com/OWNER/REPO/main/spew'}\""
-        minSdkVersion 21
+        minSdkVersion 24 // Android 7.0 ke atas
         targetSdkVersion 36
         versionCode getDateSeconds()
         versionName getVersionName()
-        multiDexEnabled true // innertubex + ktor + okhttp melewati batas 64K metode (aman di minSdk 21+)
+        multiDexEnabled true // innertubex + ktor + okhttp melewati batas 64K metode 
         resValue 'string', 'curseforge_api_key', getCFApiKey()
         resValue 'string', 'group_id', 'git.artdeell'
     }

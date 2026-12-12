@@ -2,9 +2,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- innertubex (mesin musik) minSdk-nya 23: dipakai hanya di Android 6+, aplikasi tetap bisa dipasang di Android 5 -->
-    <uses-sdk tools:overrideLibrary="com.metrolist.innertubex,com.dokar.quickjs" />
-
     <uses-feature android:glEsVersion="0x00020000" />
     <uses-feature
         android:name="android.hardware.type.pc"
