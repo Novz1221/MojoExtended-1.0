@@ -306,6 +306,11 @@ public class GameRunner {
         javaArgList.add("-Dorg.lwjgl.system.SharedLibraryExtractPath="+lwjglExtractDir.getAbsolutePath());
 
         addAuthlibInjectorArgs(javaArgList, account);
+        git.artdeell.mojo.authenticator.accounts.LocalSkinServer skinServer =
+                git.artdeell.mojo.authenticator.accounts.Wardrobe.startSkinServer(activity, account);
+        if (skinServer != null) {
+            javaArgList.add("-javaagent:" + Tools.DIR_DATA + "/authlib-injector/authlib-injector.jar=" + skinServer.url());
+        }
         addNoBlocklistArgs(javaArgList);
 
         mergeMoJsonArgs(javaArgList, getMoJsonJvmArgs(versionId));

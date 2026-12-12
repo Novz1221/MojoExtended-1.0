@@ -298,12 +298,16 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
             @Override
             public void onDrawerSlide(View drawerView, float slideOffset) {
-                if (slideOffset > 0f) showMusic();
+                if (slideOffset > 0f) {
+                    showMusic();
+                    if (mMusic != null) mMusic.setProgress(slideOffset);
+                }
             }
 
             @Override
             public void onDrawerOpened(View drawerView) {
                 showMusic();
+                if (mMusic != null) mMusic.setProgress(1f);
             }
 
             @Override

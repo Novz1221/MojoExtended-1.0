@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_custom_skin">Skin Kustom</string>
+    <string name="m3_change_skin">Ganti Skin</string>
+    <string name="m3_confirm">Konfirmasi</string>
+    <string name="m3_skin_saved">Skin disimpan</string>
+    <string name="m3_skin_invalid">Pilih skin PNG (64x64 atau 64x32)</string>
+    <string name="m3_skin_no_account">Tambahkan akun dulu</string>
+</resources>

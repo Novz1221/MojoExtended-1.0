@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_custom_skin">Custom Skin</string>
+    <string name="m3_change_skin">Change Skin</string>
+    <string name="m3_confirm">Confirm</string>
+    <string name="m3_skin_saved">Skin saved</string>
+    <string name="m3_skin_invalid">Pick a PNG skin (64x64 or 64x32)</string>
+    <string name="m3_skin_no_account">Add an account first</string>
+</resources>

@@ -46,6 +46,9 @@ public class Account {
             byte[] skinBytes = IOUtils.toByteArray(new URL(skinFaceUrl));
             Bitmap skinBitmap = BitmapFactory.decodeByteArray(skinBytes, 0, skinBytes.length);
             if(skinBitmap == null) return;
+            try(FileOutputStream fullOut = new FileOutputStream(getSkinFullFile())) {
+                fullOut.write(skinBytes);
+            }
             Bitmap skinFace = new SkinHeadRenderer().render(100, skinBitmap);
             skinBitmap.recycle();
             if(skinFace == null) return;
@@ -96,6 +99,17 @@ public class Account {
             mFaceCache = BitmapFactory.decodeFile(skinFaceFile.getAbsolutePath());
         }
         return mFaceCache;
+    }
+
+    /** @return the last downloaded full skin texture, or null if none is cached */
+    public Bitmap getSkinFull() {
+        File skinFullFile = getSkinFullFile();
+        if(!skinFullFile.isFile()) return null;
+        return BitmapFactory.decodeFile(skinFullFile.getAbsolutePath());
+    }
+
+    private File getSkinFullFile() {
+        return new File(Tools.DIR_CACHE,  "skin-full-" + profileId +"-"+authType.name() + ".png");
     }
 
     private File getSkinFaceFile() {

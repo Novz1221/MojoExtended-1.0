@@ -181,15 +181,18 @@ public final class MusicPanel {
         // tombol playlist dan cari di kanan atas
         LinearLayout head = new LinearLayout(act);
         head.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        ImageView vol = circle(R.drawable.ic_music_volume, 34, 0xFF9A9A9A, 0xFF4A4A4A, v -> toggleVolume());
+        head.addView(vol, btnLp(34, 0));
         ImageView list = circle(R.drawable.ic_music_playlist, 34, 0xFF9A9A9A, 0xFFD3DEB0, v -> showPlaylist());
-        head.addView(list, btnLp(34, 0));
+        head.addView(list, btnLp(34, 8));
         ImageView search = circle(R.drawable.ic_m3_search, 34, 0xFF9A9A9A, 0xFF4A4A4A, v -> showSearch());
         head.addView(search, btnLp(34, 8));
         col.addView(head, new LinearLayout.LayoutParams(-1, -2));
 
-        // pengatur volume (tidak ada tombolnya di kartu ringkas; tetap dibuat agar kode lama aman)
+        // pengatur volume: baris geser yang terbuka/tertutup lewat tombol speaker di kanan atas
         volumeRow = buildVolumeRow();
         volumeRow.setVisibility(View.GONE);
+        col.addView(volumeRow, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout info = new LinearLayout(act);
         info.setGravity(Gravity.CENTER_VERTICAL);

@@ -4,7 +4,14 @@ import static git.artdeell.mojo.Tools.openPath;
 import static git.artdeell.mojo.Tools.shareLog;
 
 import android.content.Context;
+import android.app.Dialog;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.view.LayoutInflater;
+import android.widget.ImageView;
+import android.widget.TextView;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -20,6 +27,14 @@ import com.kdt.mcgui.ProgressLayout;
 import com.kdt.mcgui.mcVersionSpinner;
 
 import git.artdeell.mojo.CustomControlsActivity;
+import git.artdeell.mojo.authenticator.accounts.Account;
+import git.artdeell.mojo.authenticator.accounts.Accounts;
+import git.artdeell.mojo.authenticator.accounts.SkinPreview;
+import git.artdeell.mojo.authenticator.accounts.Wardrobe;
+import git.artdeell.mojo.utils.M3Dialog;
+import java.io.IOException;
+import java.io.InputStream;
+import androidx.activity.result.contract.ActivityResultContracts;
 import git.artdeell.mojo.R;
 
 import git.artdeell.mojo.Tools;
@@ -42,6 +57,62 @@ public class MainMenuFragment extends Fragment {
                 if(data != null) Tools.launchModInstaller(requireContext(), data);
             });
 
+    // ---- Skin kustom (Wardrobe v2) ----
+    private Bitmap mSkinPending;
+    private ImageView mSkinPreview;
+    private final ActivityResultLauncher<String> mSkinPicker =
+            registerForActivityResult(new ActivityResultContracts.GetContent(), this::onSkinPicked);
+
+    private void showSkinDialog() {
+        Context context = requireContext();
+        Account account = Accounts.getCurrent();
+        if (account == null) {
+            Toast.makeText(context, R.string.m3_skin_no_account, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        mSkinPending = null;
+        View content = LayoutInflater.from(context).inflate(R.layout.dialog_m3_wardrobe, null);
+        mSkinPreview = content.findViewById(R.id.wd_preview);
+        mSkinPreview.setImageBitmap(Wardrobe.body(context, account));
+        TextView confirm = content.findViewById(R.id.wd_confirm);
+        confirm.setAlpha(0.5f);
+        Dialog dialog = M3Dialog.show(context, content, 0.62f);
+        content.findViewById(R.id.wd_change).setOnClickListener(v -> mSkinPicker.launch("image/*"));
+        content.findViewById(R.id.wd_cancel).setOnClickListener(v -> dialog.dismiss());
+        confirm.setOnClickListener(v -> {
+            if (mSkinPending == null) return;
+            try {
+                Wardrobe.saveSkin(context, account, mSkinPending);
+                Toast.makeText(context, R.string.m3_skin_saved, Toast.LENGTH_SHORT).show();
+                dialog.dismiss();
+                ExtraCore.setValue(ExtraConstants.REFRESH_ACCOUNT_SPINNER, true);
+            } catch (IOException e) {
+                Tools.showError(context, e);
+            }
+        });
+        dialog.setOnDismissListener(d -> mSkinPreview = null);
+    }
+
+    private void onSkinPicked(@Nullable Uri uri) {
+        if (uri == null || mSkinPreview == null) return;
+        Context context = requireContext();
+        try (InputStream in = context.getContentResolver().openInputStream(uri)) {
+            Bitmap bitmap = in == null ? null : BitmapFactory.decodeStream(in);
+            boolean validShape = bitmap != null && bitmap.getWidth() >= 64
+                    && (bitmap.getWidth() == bitmap.getHeight() || bitmap.getWidth() == bitmap.getHeight() * 2);
+            if (!validShape) {
+                Toast.makeText(context, R.string.m3_skin_invalid, Toast.LENGTH_LONG).show();
+                return;
+            }
+            mSkinPending = bitmap;
+            mSkinPreview.setImageBitmap(SkinPreview.body(bitmap, 20));
+            View confirm = mSkinPreview.getRootView().findViewById(R.id.wd_confirm);
+            if (confirm != null) confirm.setAlpha(1f);
+        } catch (IOException e) {
+            Tools.showError(context, e);
+        }
+    }
+
     public MainMenuFragment(){
         super(R.layout.fragment_launcher);
     }
@@ -63,6 +134,7 @@ public class MainMenuFragment extends Fragment {
         mDownloadButton.setOnClickListener(v -> {
             Tools.swapFragment(requireActivity(), DownloadFragment.class, DownloadFragment.TAG, null);
         });
+        view.findViewById(R.id.custom_skin_button).setOnClickListener(v -> showSkinDialog());
         mCustomControlButton.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));
         mInstallJarButton.setOnClickListener(v -> runInstallerWithConfirmation());
         mEditProfileButton.setOnClickListener(v -> mVersionSpinner.openProfileEditor(requireActivity()));

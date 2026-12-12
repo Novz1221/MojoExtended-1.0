@@ -65,6 +65,7 @@ public final class MusicOverlay {
         lp.setMargins(m, m, m, m);
         host.addView(panel, lp);
         size(false);
+        setProgress(0f); // mulai transparan, lalu mengikuti gerakan menu samping
     }
 
     /** big = layar pencarian (lebih lebar dan tinggi), selain itu kartu pemutar kecil. */
@@ -75,6 +76,21 @@ public final class MusicOverlay {
         lp.width = big ? (int) (dm.widthPixels * 0.46f) : Math.max((int) (dm.widthPixels * 0.28f), (int) (210 * dm.density));
         lp.height = big ? (int) (dm.heightPixels * 0.94f) : ViewGroup.LayoutParams.WRAP_CONTENT;
         panel.setLayoutParams(lp);
+    }
+
+    /** f = 0..1: seberapa terbuka menu samping. Kartu meluncur masuk dari kiri sambil memudar. */
+    public void setProgress(float f) {
+        if (panel == null) return;
+        f = Math.max(0f, Math.min(1f, f));
+        float e = 1f - (1f - f) * (1f - f); // ease-out
+        float d = act.getResources().getDisplayMetrics().density;
+        panel.setAlpha(e);
+        panel.setTranslationX(-(1f - e) * 48 * d);
+        float sc = 0.94f + 0.06f * e;
+        panel.setPivotX(0f);
+        panel.setPivotY(0f);
+        panel.setScaleX(sc);
+        panel.setScaleY(sc);
     }
 
     public void hide() {
