@@ -337,7 +337,7 @@ public final class MusicPanel {
         if (player.error() != null) {
             artist.setTextColor(C_ERROR);
             artist.setTextSize(9);
-            artist.setMaxLines(6);
+            artist.setMaxLines(3);
             artist.setText(player.error());
         } else {
             artist.setTextSize(11);

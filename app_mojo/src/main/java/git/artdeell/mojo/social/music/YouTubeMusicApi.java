@@ -316,7 +316,29 @@ public final class YouTubeMusicApi {
     public static void fetchAudio(android.content.Context ctx, String videoId, java.io.File target,
                                   StageCallback stage) throws IOException {
         StringBuilder reasons = new StringBuilder();
-        // Mesin Muzza (innertubex, Kotlin) tidak disertakan di v1: langsung memakai klien VR/iOS + token PO.
+        // Tahap 1: mesin Muzza (innertubex). Kalau unduhan ditolak (403 dsb), klien itu dilewati lalu
+        // konfigurasi cipher dimuat ulang dan klien berikutnya dicoba, seperti InnerTubeXPlayer di Muzza.
+        // innertubex baru jalan di Android 6 (API 23) ke atas; di bawah itu langsung ke jalur VR/iOS di bawah.
+        for (int attempt = 0; attempt < (android.os.Build.VERSION.SDK_INT >= 23 ? 3 : 0); attempt++) {
+            InnerTubeBridge.Resolved r = null;
+            try {
+                if (stage != null) stage.onStage("Mengambil tautan lagu (Muzza)…");
+                r = InnerTubeBridge.resolve(ctx, videoId);
+                if (stage != null) stage.onStage("Mengunduh lagu (" + r.client + ")…");
+                String ua = r.headers.get("User-Agent");
+                if (ua == null) ua = r.headers.get("user-agent");
+                Stream ms = new Stream(r.url, ua != null ? ua : WEB_UA, r.length, r.headers, r.useChunks ? r.chunkBytes : 0);
+                download(ms, target);
+                return;
+            } catch (Throwable e) {
+                String m = e.getMessage();
+                reasons.append("Muzza").append(attempt + 1).append(": ")
+                        .append(m != null ? m : e.getClass().getSimpleName()).append(". ");
+                if (r == null) break; // tidak ada stream sama sekali, mengulang tidak membantu
+                InnerTubeBridge.markClientFailed(videoId, r.client);
+                InnerTubeBridge.refreshAfterRejection(ctx);
+            }
+        }
         String visitorPot = null, videoPot = null;
         try {
             ensureVisitorData();
