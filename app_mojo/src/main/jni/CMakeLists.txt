@@ -94,9 +94,10 @@ if(RUST_OK)
     add_library(mojocore_rs STATIC IMPORTED)
     set_target_properties(mojocore_rs PROPERTIES IMPORTED_LOCATION "${RUST_LIB}")
 
-    add_library(mojocore SHARED mojocore_jni.c)
+    add_library(mojocore SHARED mojocore_jni.c mojort_abi.c)
     add_dependencies(mojocore mojocore_rust)
-    target_link_libraries(mojocore PRIVATE mojocore_rs log dl)
+    # staticlib yang sama juga berisi loader (butuh glue ABI dan mojoexec), jadi ikut ditautkan
+target_link_libraries(mojocore PRIVATE mojocore_rs log dl mojoexec)
     message(STATUS "mojocore (Rust) aktif untuk ${RUST_TARGET}")
 else()
     message(STATUS "mojocore (Rust) dilewati: cargo/target Rust tidak tersedia untuk ${ANDROID_ABI}")

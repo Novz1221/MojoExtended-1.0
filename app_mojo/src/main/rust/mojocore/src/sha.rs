@@ -147,6 +147,7 @@ impl Hasher {
     }
 }
 
+#[allow(dead_code)]
 pub fn hash_bytes(kind: Kind, data: &[u8]) -> Vec<u8> {
     let mut h = Hasher::new(kind);
     h.update(data);
