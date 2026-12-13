@@ -77,9 +77,15 @@ public final class Wardrobe {
                     offset += read;
                 }
             }
-            Bitmap bitmap = BitmapFactory.decodeByteArray(png, 0, png.length);
-            boolean slim = bitmap != null && bitmap.getHeight() == bitmap.getWidth()
-                    && (bitmap.getPixel(bitmap.getWidth() * 55 / 64, bitmap.getHeight() * 20 / 64) >>> 24) == 0;
+            int rustSlim = git.artdeell.mojo.utils.RustCore.skinSlim(png, true);
+            boolean slim;
+            if (rustSlim >= 0) {
+                slim = rustSlim == 1;
+            } else {
+                Bitmap bitmap = BitmapFactory.decodeByteArray(png, 0, png.length);
+                slim = bitmap != null && bitmap.getHeight() == bitmap.getWidth()
+                        && (bitmap.getPixel(bitmap.getWidth() * 55 / 64, bitmap.getHeight() * 20 / 64) >>> 24) == 0;
+            }
             // The game asks for the zero UUID of the local account, servers in offline mode use the name based one
             Set<String> ids = new LinkedHashSet<>();
             ids.add(account.profileId.replace("-", "").toLowerCase());

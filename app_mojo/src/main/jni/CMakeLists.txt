@@ -47,21 +47,89 @@ target_link_libraries(SDL3-shared PRIVATE mojoexec)
 
 project("MojoLauncher")
 
-add_library(mojort SHARED
-        jvm_hooks/emui_iterator_fix_hook.c
-        jvm_hooks/java_exec_hooks.c
-        jvm_hooks/lwjgl_dlopen_hook.c
-        jre_launcher/jre_launcher.c
-        jre_launcher/native_library_hook.c
-        jre_launcher/elf_hinter.c
-        jre_launcher/abort_wait.c
-        utils.c
-        stdio_is.c
-        minibridge.c
-)
+# ------ mojocore (Rust) ------
+# Opsional: kalau cargo atau target Rust Android tidak ada, bagian ini dilewati dan
+# aplikasi memakai implementasi Java (RustCore.available == false).
 
-target_include_directories(mojort PRIVATE .)
-target_link_libraries(mojort PRIVATE log mojoexec)
+if(ANDROID_ABI STREQUAL "arm64-v8a")
+    set(RUST_TARGET aarch64-linux-android)
+elseif(ANDROID_ABI STREQUAL "armeabi-v7a")
+    set(RUST_TARGET armv7-linux-androideabi)
+elseif(ANDROID_ABI STREQUAL "x86_64")
+    set(RUST_TARGET x86_64-linux-android)
+elseif(ANDROID_ABI STREQUAL "x86")
+    set(RUST_TARGET i686-linux-android)
+endif()
+
+find_program(CARGO_EXE cargo HINTS "$ENV{HOME}/.cargo/bin" "$ENV{CARGO_HOME}/bin")
+find_program(RUSTC_EXE rustc HINTS "$ENV{HOME}/.cargo/bin" "$ENV{CARGO_HOME}/bin")
+set(RUST_OK FALSE)
+if(RUST_TARGET AND CARGO_EXE AND RUSTC_EXE)
+    execute_process(COMMAND ${RUSTC_EXE} --print target-libdir --target ${RUST_TARGET}
+            OUTPUT_VARIABLE RUST_LIBDIR OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    file(GLOB RUST_STD "${RUST_LIBDIR}/libstd-*")
+    if(RUST_STD)
+        set(RUST_OK TRUE)
+    endif()
+endif()
+
+if(RUST_OK)
+    set(MOJOCORE_DIR "${MOJO_ROOT}/app_mojo/src/main/rust/mojocore")
+    if(NOT EXISTS "${MOJOCORE_DIR}/Cargo.toml")
+        set(MOJOCORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../rust/mojocore")
+    endif()
+    set(RUST_OUT "${CMAKE_CURRENT_BINARY_DIR}/rust")
+    set(RUST_LIB "${RUST_OUT}/${RUST_TARGET}/release/libmojocore.a")
+    file(GLOB_RECURSE RUST_SRC "${MOJOCORE_DIR}/src/*.rs")
+    add_custom_command(
+            OUTPUT "${RUST_LIB}"
+            COMMAND ${CMAKE_COMMAND} -E env "CARGO_TARGET_DIR=${RUST_OUT}"
+                    ${CARGO_EXE} build --release --target ${RUST_TARGET}
+                    --manifest-path "${MOJOCORE_DIR}/Cargo.toml"
+            DEPENDS ${RUST_SRC} "${MOJOCORE_DIR}/Cargo.toml"
+            COMMENT "cargo build mojocore (${RUST_TARGET})"
+            VERBATIM)
+    add_custom_target(mojocore_rust DEPENDS "${RUST_LIB}")
+
+    add_library(mojocore_rs STATIC IMPORTED)
+    set_target_properties(mojocore_rs PROPERTIES IMPORTED_LOCATION "${RUST_LIB}")
+
+    add_library(mojocore SHARED mojocore_jni.c)
+    add_dependencies(mojocore mojocore_rust)
+    target_link_libraries(mojocore PRIVATE mojocore_rs log dl)
+    message(STATUS "mojocore (Rust) aktif untuk ${RUST_TARGET}")
+else()
+    message(STATUS "mojocore (Rust) dilewati: cargo/target Rust tidak tersedia untuk ${ANDROID_ABI}")
+endif()
+
+# libmojort: loader JVM, hook, logger, ELF hinter. Default: versi Rust (src/main/rust/mojocore).
+# Kalau Rust tidak tersedia, atau set MOJO_C_NATIVE=ON, dipakai kode C lama.
+option(MOJO_C_NATIVE "Pakai kode C lama untuk libmojort" OFF)
+
+if(RUST_OK AND NOT MOJO_C_NATIVE)
+    add_library(mojort SHARED mojort_abi.c)
+    add_dependencies(mojort mojocore_rust)
+    target_link_libraries(mojort PRIVATE
+            -Wl,--whole-archive mojocore_rs -Wl,--no-whole-archive
+            log dl mojoexec)
+    message(STATUS "libmojort: versi Rust")
+else()
+    add_library(mojort SHARED
+            jvm_hooks/emui_iterator_fix_hook.c
+            jvm_hooks/java_exec_hooks.c
+            jvm_hooks/lwjgl_dlopen_hook.c
+            jre_launcher/jre_launcher.c
+            jre_launcher/native_library_hook.c
+            jre_launcher/elf_hinter.c
+            jre_launcher/abort_wait.c
+            utils.c
+            stdio_is.c
+            minibridge.c
+    )
+    target_include_directories(mojort PRIVATE .)
+    target_link_libraries(mojort PRIVATE log mojoexec)
+    message(STATUS "libmojort: versi C")
+endif()
 
 add_library(mojoawt SHARED
 		awt/awt.c

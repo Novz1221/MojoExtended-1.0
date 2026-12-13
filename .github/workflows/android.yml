@@ -62,6 +62,16 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+      # Rust untuk modul mojocore (hash, lirik, deteksi skin). Kalau langkah ini dihapus,
+      # build tetap jalan dan aplikasi memakai implementasi Java.
+      - name: Set up Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add aarch64-linux-android armv7-linux-androideabi
+          cargo --version
+      - name: Test Rust (mojocore)
+        run: cargo test --manifest-path app_mojo/src/main/rust/mojocore/Cargo.toml
       - name: Create out directory
         run: mkdir out
       - name: Build Publishing .aab

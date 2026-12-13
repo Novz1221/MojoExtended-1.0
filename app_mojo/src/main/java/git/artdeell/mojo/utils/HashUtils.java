@@ -47,6 +47,10 @@ public class HashUtils {
 
     public static boolean compareSHA1(File f, String sourceSHA) throws IOException{
         try {
+            byte[] rustHash = RustCore.sha1(f);
+            if (rustHash != null) {
+                return Arrays.equals(rustHash, Hex.decodeHex(sourceSHA.toCharArray()));
+            }
             MessageDigest messageDigest = MessageDigest.getInstance("SHA-1");
             byte[] wantedBytes = Hex.decodeHex(sourceSHA.toCharArray());
             byte[] localFileBytes = fileHash(messageDigest, f);

@@ -200,6 +200,18 @@ public final class LyricsClient {
     // ---- parser LRC ----
 
     static List<Line> parse(String lrc) {
+        String fast = git.artdeell.mojo.utils.RustCore.parseLrc(lrc);
+        if (fast != null) {
+            List<Line> res = new ArrayList<>();
+            for (String row : fast.split("\n")) {
+                int tab = row.indexOf('\t');
+                if (tab <= 0) continue;
+                try {
+                    res.add(new Line(Long.parseLong(row.substring(0, tab)), row.substring(tab + 1)));
+                } catch (NumberFormatException ignored) { }
+            }
+            return res;
+        }
         List<Line> out = new ArrayList<>();
         for (String raw : lrc.split("\n")) {
             String line = raw.trim();

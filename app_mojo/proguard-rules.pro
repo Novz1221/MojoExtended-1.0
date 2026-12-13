@@ -61,3 +61,6 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
 -dontwarn java.lang.management.**
+
+# Rust mojocore JNI
+-keep class git.artdeell.mojo.utils.RustCore { native <methods>; }
