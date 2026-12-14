@@ -1,0 +1,40 @@
+# Baseline Profile: kode yang dipakai saat aplikasi dibuka. Dikompilasi lebih awal oleh ART
+# sehingga start dingin lebih cepat (berlaku di build rilis / non-debug).
+# H = hot, S = startup, P = post-startup. Wildcard ditangani R8.
+
+# Application dan activity peluncur
+HSPLgit/artdeell/mojo/MojoApplication;->**(**)**
+HSPLgit/artdeell/mojo/LauncherActivity;->**(**)**
+HSPLgit/artdeell/mojo/BaseActivity;->**(**)**
+HSPLgit/artdeell/mojo/Tools;->**(**)**
+HSPLgit/artdeell/mojo/Architecture;->**(**)**
+HSPLgit/artdeell/mojo/CallbackBridge;->**(**)**
+HSPLgit/artdeell/mojo/InsetBackground;->**(**)**
+
+# Menu utama dan fragment
+HSPLgit/artdeell/mojo/fragments/MainMenuFragment;->**(**)**
+HSPLgit/artdeell/mojo/fragments/**;->**(**)**
+HSPLgit/artdeell/mojo/prefs/**;->**(**)**
+HSPLgit/artdeell/mojo/value/**;->**(**)**
+
+# Akun, instance, progres
+HSPLgit/artdeell/mojo/authenticator/accounts/**;->**(**)**
+HSPLgit/artdeell/mojo/instances/**;->**(**)**
+HSPLgit/artdeell/mojo/progresskeeper/**;->**(**)**
+HSPLgit/artdeell/mojo/tasks/**;->**(**)**
+HSPLgit/artdeell/mojo/services/**;->**(**)**
+
+# Utilitas UI dan siklus hidup
+HSPLgit/artdeell/mojo/utils/Fluid;->**(**)**
+HSPLgit/artdeell/mojo/utils/lifecycle/**;->**(**)**
+HSPLgit/artdeell/mojo/utils/LocaleUtils;->**(**)**
+HSPLgit/artdeell/mojo/utils/JSONUtils;->**(**)**
+HSPLgit/artdeell/mojo/utils/**;->**(**)**
+HSPLgit/artdeell/mojo/extra/**;->**(**)**
+
+# Kelas yang ikut terpakai (dimuat lebih awal, tanpa perlu dikompilasi penuh)
+Lgit/artdeell/mojo/MojoApplication;
+Lgit/artdeell/mojo/LauncherActivity;
+Lgit/artdeell/mojo/fragments/MainMenuFragment;
+Lgit/artdeell/mojo/prefs/LauncherPreferences;
+Lgit/artdeell/mojo/progresskeeper/ProgressKeeper;
