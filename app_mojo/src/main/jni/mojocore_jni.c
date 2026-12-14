@@ -8,6 +8,11 @@ extern int32_t mojo_hash_file(const uint8_t *path, size_t len, int32_t kind, uin
 extern uint8_t *mojo_parse_lrc(const uint8_t *data, size_t len, size_t *out_len);
 extern void mojo_free(uint8_t *p, size_t len);
 extern int32_t mojo_skin_slim(const uint8_t *data, size_t len);
+extern int32_t mojo_lyric_index(const int64_t *times, size_t n, int64_t pos, int64_t slack);
+extern size_t mojo_ui_start(void *env, void *surface, int32_t mode, uint32_t argb);
+extern void mojo_ui_set_level(size_t h, int32_t level);
+extern void mojo_ui_set_visible(size_t h, int32_t visible);
+extern void mojo_ui_stop(size_t h);
 extern uint8_t *mojo_zip_extract(const uint8_t *zip, size_t zip_len, const uint8_t *prefix, size_t prefix_len,
                                  const uint8_t *dest, size_t dest_len, int32_t *out_status, size_t *out_len);
 
@@ -77,4 +82,34 @@ Java_git_artdeell_mojo_utils_RustCore_zipExtract(JNIEnv *env, jclass cls, jbyteA
     if (pp != NULL) (*env)->ReleaseByteArrayElements(env, prefix, pp, JNI_ABORT);
     if (dp != NULL) (*env)->ReleaseByteArrayElements(env, dest, dp, JNI_ABORT);
     return res;
+}
+
+JNIEXPORT jint JNICALL
+Java_git_artdeell_mojo_utils_RustCore_lyricIndex(JNIEnv *env, jclass cls, jlongArray times, jlong pos, jlong slack) {
+    jsize n = (*env)->GetArrayLength(env, times);
+    jlong *p = (*env)->GetLongArrayElements(env, times, NULL);
+    if (p == NULL) return -2;
+    jint r = mojo_lyric_index((const int64_t *) p, (size_t) n, (int64_t) pos, (int64_t) slack);
+    (*env)->ReleaseLongArrayElements(env, times, p, JNI_ABORT);
+    return r;
+}
+
+JNIEXPORT jlong JNICALL
+Java_git_artdeell_mojo_utils_RustCore_uiStart(JNIEnv *env, jclass cls, jobject surface, jint mode, jint argb) {
+    return (jlong) mojo_ui_start((void *) env, (void *) surface, mode, (uint32_t) argb);
+}
+
+JNIEXPORT void JNICALL
+Java_git_artdeell_mojo_utils_RustCore_uiSetLevel(JNIEnv *env, jclass cls, jlong h, jint level) {
+    mojo_ui_set_level((size_t) h, level);
+}
+
+JNIEXPORT void JNICALL
+Java_git_artdeell_mojo_utils_RustCore_uiSetVisible(JNIEnv *env, jclass cls, jlong h, jboolean visible) {
+    mojo_ui_set_visible((size_t) h, visible ? 1 : 0);
+}
+
+JNIEXPORT void JNICALL
+Java_git_artdeell_mojo_utils_RustCore_uiStop(JNIEnv *env, jclass cls, jlong h) {
+    mojo_ui_stop((size_t) h);
 }

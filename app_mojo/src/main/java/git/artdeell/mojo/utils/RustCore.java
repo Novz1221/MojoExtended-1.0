@@ -27,6 +27,21 @@ public final class RustCore {
     private static native byte[] parseLrc(byte[] utf8);
     private static native int skinSlim(byte[] png);
     private static native byte[] zipExtract(byte[] zip, byte[] prefix, byte[] dest);
+    private static native int lyricIndex(long[] times, long pos, long slack);
+    static native long uiStart(android.view.Surface surface, int mode, int argb);
+    static native void uiSetLevel(long handle, int level);
+    static native void uiSetVisible(long handle, boolean visible);
+    static native void uiStop(long handle);
+
+    /** Indeks baris lirik aktif (times terurut naik). -2 = Rust tidak tersedia, pakai jalur Java. */
+    public static int lyricIndexOf(long[] times, long pos, long slack) {
+        if (!available) return -2;
+        try {
+            return lyricIndex(times, pos, slack);
+        } catch (Throwable t) {
+            return -2;
+        }
+    }
 
     /**
      * Ekstrak entri zip berawalan `prefix` ke `dest` memakai Rust (paralel, cek CRC, menolak path berbahaya).

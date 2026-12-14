@@ -31,6 +31,8 @@ import git.artdeell.mojo.social.music.MusicPlaylist;
 import git.artdeell.mojo.social.music.MusicTrack;
 import git.artdeell.mojo.social.music.YouTubeMusicApi;
 import git.artdeell.mojo.utils.M3Dialog;
+import git.artdeell.mojo.utils.RustAnimView;
+import git.artdeell.mojo.utils.RustCore;
 
 import java.util.List;
 
@@ -71,6 +73,8 @@ public final class MusicPanel {
     private LinearLayout lyricBox;
     private TextView lyricNow, lyricNext;
     private int lyricIdx = -2;
+    private long[] lyricTimes;          // waktu tiap baris (untuk pencarian di Rust), null kalau tidak terurut
+    private RustAnimView equalizer;
     private final android.os.Handler tickHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override
@@ -227,6 +231,12 @@ public final class MusicPanel {
         LinearLayout.LayoutParams tx = new LinearLayout.LayoutParams(0, -2, 1f);
         tx.leftMargin = dp(10);
         info.addView(texts, tx);
+        equalizer = RustAnimView.create(act, RustAnimView.EQUALIZER, C_BLUE);
+        if (equalizer != null) {
+            LinearLayout.LayoutParams eq = new LinearLayout.LayoutParams(dp(18), dp(16));
+            eq.leftMargin = dp(8);
+            info.addView(equalizer, eq);
+        }
         LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(-1, -2);
         il.topMargin = dp(2);
         col.addView(info, il);
@@ -369,6 +379,7 @@ public final class MusicPanel {
             lastPlaying = nowPlaying;
             pop(btnPlay);
         }
+        if (equalizer != null) equalizer.setLevel(nowPlaying && !player.isLoading() ? 1f : 0f);
         btnPlay.setImageResource(nowPlaying ? R.drawable.ic_music_pause : R.drawable.ic_music_play);
         btnPlay.setAlpha(player.isLoading() ? 0.5f : 1f);
         boolean rep = player.isRepeat();
@@ -663,6 +674,7 @@ public final class MusicPanel {
         if (id.equals(lyricsFor)) return;
         lyricsFor = id;
         lyrics = null;
+        lyricTimes = null;
         lyricIdx = -2;
         lyricBox.setVisibility(View.GONE);
         if (t == null || lyricsClient == null) return;
@@ -671,9 +683,21 @@ public final class MusicPanel {
         lyricsClient.fetch(t.title, t.artist, "", dur, (key, lines) -> {
             if (!id.equals(lyricsFor)) return; // lagu sudah berganti
             lyrics = lines;
+            lyricTimes = timesOf(lines);
             lyricIdx = -2;
             updateLyricLine();
         });
+    }
+
+    /** Waktu baris lirik sebagai long[] untuk Rust; null kalau kosong atau tidak terurut naik. */
+    private static long[] timesOf(List<LyricsClient.Line> ls) {
+        if (ls == null || ls.isEmpty()) return null;
+        long[] t = new long[ls.size()];
+        for (int i = 0; i < t.length; i++) {
+            t[i] = ls.get(i).t;
+            if (i > 0 && t[i] < t[i - 1]) return null;
+        }
+        return t;
     }
 
     private static String fmt(long ms) {
@@ -709,11 +733,14 @@ public final class MusicPanel {
             return;
         }
         int pos = player.positionMs();
-        int idx = -1;
-        if (pos >= 0) {
-            for (int i = 0; i < ls.size(); i++) {
-                if (ls.get(i).t <= pos + 150) idx = i;
-                else break;
+        int idx = lyricTimes != null ? RustCore.lyricIndexOf(lyricTimes, pos, 150) : -2;
+        if (idx == -2) { // Rust tidak tersedia / waktu tidak terurut: cara lama
+            idx = -1;
+            if (pos >= 0) {
+                for (int i = 0; i < ls.size(); i++) {
+                    if (ls.get(i).t <= pos + 150) idx = i;
+                    else break;
+                }
             }
         }
         if (idx == lyricIdx && lyricBox.getVisibility() == View.VISIBLE) return;

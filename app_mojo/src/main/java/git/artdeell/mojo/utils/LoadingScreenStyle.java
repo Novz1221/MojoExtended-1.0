@@ -684,7 +684,9 @@ public final class LoadingScreenStyle {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         if (!p.getBoolean(KEY_HIDE_SPINNER, false)) {
-            ProgressBar progress = new ProgressBar(activity);
+            // putaran digambar Rust; kalau Rust tidak ada, ProgressBar bawaan
+            View progress = RustAnimView.create(activity, RustAnimView.SPINNER, 0xFFFFFFFF);
+            if (progress == null) progress = new ProgressBar(activity);
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(dp(activity, 32), dp(activity, 32));
             plp.topMargin = dp(activity, 16);
             box.addView(progress, plp);

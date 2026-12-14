@@ -36,6 +36,8 @@ public class ProgressLayout extends ConstraintLayout implements View.OnClickList
     public static final String DOWNLOAD_VERSION_LIST = "download_verlist";
     public static final String AUTHENTICATE = "authenticate";
     public static final String INSTALL_MODPACK = "install_modpack";
+    /** Slot unduhan mod/konten: beberapa file bisa diunduh bersamaan (satu baris progres per slot). */
+    public static final String[] CONTENT_DOWNLOADS = {"content_dl_0", "content_dl_1", "content_dl_2"};
     public static final String EXTRACT_COMPONENTS = "extract_components";
     public static final String EXTRACT_SINGLE_FILES = "extract_single_files";
     public static final String INSTANCE_INSTALL = "instance_install";

@@ -395,9 +395,36 @@ public class DownloadFragment extends Fragment {
         });
     }
 
+    // ---- unduhan paralel: tiap unduhan memakai satu slot progres (ProgressLayout.CONTENT_DOWNLOADS)
+    private static final java.util.Set<String> sInFlight =
+            java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
+    /** Tugas yang berjalan selain unduhan konten (unduh game, pasang modpack, dll). */
+    private static boolean otherTasksRunning() {
+        int mine = 0;
+        for (String key : ProgressLayout.CONTENT_DOWNLOADS) {
+            if (git.artdeell.mojo.progresskeeper.ProgressKeeper.hasProgressKey(key)) mine++;
+        }
+        return git.artdeell.mojo.progresskeeper.ProgressKeeper.getTaskCount() > mine;
+    }
+
+    /** Ambil slot kosong (thread UI) dan langsung tandai terpakai; null kalau semua penuh. */
+    private static String claimSlot(String title) {
+        for (String key : ProgressLayout.CONTENT_DOWNLOADS) {
+            if (!git.artdeell.mojo.progresskeeper.ProgressKeeper.hasProgressKey(key)) {
+                ProgressLayout.setProgress(key, 0, R.string.m3_downloading, title);
+                return key;
+            }
+        }
+        return null;
+    }
+
     private void onFilePicked(ContentApi.Item item, ContentApi.FileVersion file) {
         Context context = requireContext();
-        if (!ProgressLayout.ensureNoOngoingTasks(context)) return;
+        if (otherTasksRunning()) {
+            Toast.makeText(context, R.string.tasks_ongoing, Toast.LENGTH_LONG).show();
+            return;
+        }
         installContentFile(item, file);
     }
 
@@ -419,19 +446,33 @@ public class DownloadFragment extends Fragment {
 
     private void downloadFile(ContentApi.Item item, ContentApi.FileVersion file, File destinationDir) {
         Context context = requireContext();
-        if (!ProgressLayout.ensureNoOngoingTasks(context)) return;
-        ProgressLayout.setProgress(ProgressLayout.INSTALL_MODPACK, 0, R.string.m3_downloading, item.title);
+        if (otherTasksRunning()) {
+            Toast.makeText(context, R.string.tasks_ongoing, Toast.LENGTH_LONG).show();
+            return;
+        }
+        final String flightKey = destinationDir.getAbsolutePath() + "|" + item.id;
+        if (!sInFlight.add(flightKey)) {
+            Toast.makeText(context, R.string.tasks_ongoing, Toast.LENGTH_SHORT).show(); // file ini sedang diunduh
+            return;
+        }
+        final String slot = claimSlot(item.title);
+        if (slot == null) {
+            sInFlight.remove(flightKey);
+            Toast.makeText(context, "Maksimal " + ProgressLayout.CONTENT_DOWNLOADS.length
+                    + " unduhan sekaligus, tunggu salah satu selesai", Toast.LENGTH_LONG).show();
+            return;
+        }
         final String curseforgeKey = context.getString(R.string.curseforge_api_key);
         MojoApplication.sExecutorService.execute(() -> {
             try {
                 boolean isWorld = ContentApi.TYPE_SAVES.equals(item.type);
-                downloadOne(item, file, destinationDir, isWorld);
+                downloadOne(item, file, destinationDir, isWorld, slot);
 
                 // mod: pasang juga dependensi wajibnya secara otomatis
                 int installedDeps = 0;
                 List<String> failed = new ArrayList<>();
                 if (ContentApi.TYPE_MOD.equals(item.type) && !file.dependencies.isEmpty()) {
-                    ProgressLayout.setProgress(ProgressLayout.INSTALL_MODPACK, 0, R.string.m3_checking_deps, item.title);
+                    ProgressLayout.setProgress(slot, 0, R.string.m3_checking_deps, item.title);
                     String[] target = dependencyTarget(file);
                     List<ContentApi.ResolvedDependency> deps;
                     try {
@@ -444,7 +485,7 @@ public class DownloadFragment extends Fragment {
                                 ? dep.item.id + ".jar" : FileUtils.escapeFileName(dep.file.fileName);
                         if (alreadyInstalled(destinationDir, name)) continue; // sudah terpasang
                         try {
-                            downloadOne(dep.item, dep.file, destinationDir, false);
+                            downloadOne(dep.item, dep.file, destinationDir, false, slot);
                             installedDeps++;
                         } catch (IOException e) {
                             failed.add(dep.item.title);
@@ -466,19 +507,20 @@ public class DownloadFragment extends Fragment {
             } catch (IOException e) {
                 Tools.showErrorRemote(e);
             } finally {
-                ProgressLayout.clearProgress(ProgressLayout.INSTALL_MODPACK);
+                sInFlight.remove(flightKey);
+                ProgressLayout.clearProgress(slot);
             }
         });
     }
 
     /** Unduh satu file (berjalan di thread latar). Dunia (saves) diekstrak ke folder tujuan. */
-    private void downloadOne(ContentApi.Item item, ContentApi.FileVersion file, File destinationDir, boolean isWorld) throws IOException {
+    private void downloadOne(ContentApi.Item item, ContentApi.FileVersion file, File destinationDir, boolean isWorld, String slot) throws IOException {
         String fileName = file.fileName == null || file.fileName.isEmpty() ? item.id + ".jar" : file.fileName;
         fileName = FileUtils.escapeFileName(fileName);
         File target = isWorld ? new File(Tools.DIR_CACHE, fileName) : new File(destinationDir, fileName);
         DownloadUtils.downloadFileMonitored(file.url, target, null, (current, max) -> {
             int percent = max > 0 ? (int) ((current * 100L) / max) : 0;
-            ProgressLayout.setProgress(ProgressLayout.INSTALL_MODPACK, percent, R.string.m3_downloading, item.title);
+            ProgressLayout.setProgress(slot, percent, R.string.m3_downloading, item.title);
         });
         if (isWorld) {
             try {
