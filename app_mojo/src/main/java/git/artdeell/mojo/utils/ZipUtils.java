@@ -38,6 +38,8 @@ public class ZipUtils {
      * @throws IOException if it was not possible to create a directory or file extraction failed
      */
     public static void zipExtract(ZipFile zipFile, String dirName, File destination) throws IOException {
+        // jalur cepat: Rust (paralel + cek CRC + tolak zip-slip); format yang tidak didukung jatuh ke kode di bawah
+        if (RustCore.zipExtract(new File(zipFile.getName()), dirName, destination)) return;
         Enumeration<? extends ZipEntry> zipEntries = zipFile.entries();
 
         int dirNameLen = dirName.length();

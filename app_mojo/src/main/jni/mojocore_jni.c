@@ -8,6 +8,8 @@ extern int32_t mojo_hash_file(const uint8_t *path, size_t len, int32_t kind, uin
 extern uint8_t *mojo_parse_lrc(const uint8_t *data, size_t len, size_t *out_len);
 extern void mojo_free(uint8_t *p, size_t len);
 extern int32_t mojo_skin_slim(const uint8_t *data, size_t len);
+extern uint8_t *mojo_zip_extract(const uint8_t *zip, size_t zip_len, const uint8_t *prefix, size_t prefix_len,
+                                 const uint8_t *dest, size_t dest_len, int32_t *out_status, size_t *out_len);
 
 JNIEXPORT jbyteArray JNICALL
 Java_git_artdeell_mojo_utils_RustCore_hashFile(JNIEnv *env, jclass cls, jbyteArray path, jboolean sha256) {
@@ -46,4 +48,33 @@ Java_git_artdeell_mojo_utils_RustCore_skinSlim(JNIEnv *env, jclass cls, jbyteArr
     int32_t r = mojo_skin_slim((const uint8_t *) p, (size_t) n);
     (*env)->ReleaseByteArrayElements(env, png, p, JNI_ABORT);
     return r;
+}
+
+// Hasil: byte[0] = status (0 ok, 1 tidak didukung, 2 gagal), sisanya pesan UTF-8.
+JNIEXPORT jbyteArray JNICALL
+Java_git_artdeell_mojo_utils_RustCore_zipExtract(JNIEnv *env, jclass cls, jbyteArray zip, jbyteArray prefix, jbyteArray dest) {
+    jsize zn = (*env)->GetArrayLength(env, zip);
+    jsize pn = (*env)->GetArrayLength(env, prefix);
+    jsize dn = (*env)->GetArrayLength(env, dest);
+    jbyte *zp = (*env)->GetByteArrayElements(env, zip, NULL);
+    jbyte *pp = (*env)->GetByteArrayElements(env, prefix, NULL);
+    jbyte *dp = (*env)->GetByteArrayElements(env, dest, NULL);
+    jbyteArray res = NULL;
+    if (zp != NULL && pp != NULL && dp != NULL) {
+        int32_t status = 2;
+        size_t mlen = 0;
+        uint8_t *msg = mojo_zip_extract((const uint8_t *) zp, (size_t) zn, (const uint8_t *) pp, (size_t) pn,
+                                        (const uint8_t *) dp, (size_t) dn, &status, &mlen);
+        res = (*env)->NewByteArray(env, (jsize) (mlen + 1));
+        if (res != NULL) {
+            jbyte st = (jbyte) status;
+            (*env)->SetByteArrayRegion(env, res, 0, 1, &st);
+            if (msg != NULL && mlen > 0) (*env)->SetByteArrayRegion(env, res, 1, (jsize) mlen, (const jbyte *) msg);
+        }
+        if (msg != NULL) mojo_free(msg, mlen);
+    }
+    if (zp != NULL) (*env)->ReleaseByteArrayElements(env, zip, zp, JNI_ABORT);
+    if (pp != NULL) (*env)->ReleaseByteArrayElements(env, prefix, pp, JNI_ABORT);
+    if (dp != NULL) (*env)->ReleaseByteArrayElements(env, dest, dp, JNI_ABORT);
+    return res;
 }

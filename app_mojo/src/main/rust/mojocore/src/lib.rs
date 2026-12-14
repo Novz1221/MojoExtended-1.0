@@ -1,6 +1,7 @@
 //! mojocore: bagian inti Mojo Extended yang ditulis ulang dengan Rust.
 //! Semua fungsi `extern "C"` dipanggil dari shim JNI (jni/mojocore_jni.c).
 mod inflate;
+mod zip;
 mod lrc;
 mod png;
 pub use png::skin_slim;
@@ -45,6 +46,44 @@ pub unsafe extern "C" fn mojo_parse_lrc(data: *const u8, len: usize, out_len: *m
     let p = v.as_mut_ptr();
     std::mem::forget(v);
     p
+}
+
+/// Ekstrak zip. Status ditulis ke out_status: 0 = ok, 1 = tidak didukung (pakai jalur lama), 2 = gagal.
+/// Pesan (UTF-8) dikembalikan lewat buffer yang dibebaskan dengan mojo_free.
+#[no_mangle]
+pub unsafe extern "C" fn mojo_zip_extract(
+    zip: *const u8, zip_len: usize, prefix: *const u8, prefix_len: usize, dest: *const u8, dest_len: usize,
+    out_status: *mut c_int, out_len: *mut usize,
+) -> *mut u8 {
+    use std::os::unix::ffi::OsStrExt;
+    if zip.is_null() || dest.is_null() || out_status.is_null() || out_len.is_null() {
+        return std::ptr::null_mut();
+    }
+    let zp = std::path::Path::new(std::ffi::OsStr::from_bytes(std::slice::from_raw_parts(zip, zip_len)));
+    let dp = std::path::Path::new(std::ffi::OsStr::from_bytes(std::slice::from_raw_parts(dest, dest_len)));
+    let prefix_bytes: &[u8] = if prefix.is_null() { &[] } else { std::slice::from_raw_parts(prefix, prefix_len) };
+    let (status, msg) = match std::str::from_utf8(prefix_bytes) {
+        Err(_) => (1, "awalan bukan UTF-8".to_string()),
+        Ok(pfx) => match zip::extract(zp, pfx, dp) {
+            Ok(n) => (0, n.to_string()),
+            Err(zip::Fail::Unsupported(m)) => (1, m),
+            Err(zip::Fail::Error(m)) => (2, m),
+        },
+    };
+    *out_status = status;
+    let mut v = msg.into_bytes().into_boxed_slice();
+    *out_len = v.len();
+    let p = v.as_mut_ptr();
+    std::mem::forget(v);
+    p
+}
+
+/// Untuk uji: ekstrak zip, kembalikan jumlah file atau Err(pesan, apakah_tidak_didukung).
+pub fn zip_extract(zip: &std::path::Path, prefix: &str, dest: &std::path::Path) -> Result<usize, (String, bool)> {
+    zip::extract(zip, prefix, dest).map_err(|e| match e {
+        zip::Fail::Unsupported(m) => (m, true),
+        zip::Fail::Error(m) => (m, false),
+    })
 }
 
 #[no_mangle]

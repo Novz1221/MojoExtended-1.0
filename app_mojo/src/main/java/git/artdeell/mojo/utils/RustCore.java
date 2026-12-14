@@ -26,6 +26,28 @@ public final class RustCore {
     private static native byte[] hashFile(byte[] path, boolean sha256);
     private static native byte[] parseLrc(byte[] utf8);
     private static native int skinSlim(byte[] png);
+    private static native byte[] zipExtract(byte[] zip, byte[] prefix, byte[] dest);
+
+    /**
+     * Ekstrak entri zip berawalan `prefix` ke `dest` memakai Rust (paralel, cek CRC, menolak path berbahaya).
+     * true = selesai. false = Rust tidak tersedia / format tidak didukung, pakai jalur Java.
+     * Melempar IOException kalau arsip rusak atau berisi path berbahaya.
+     */
+    public static boolean zipExtract(File zip, String prefix, File dest) throws java.io.IOException {
+        if (!available) return false;
+        byte[] r;
+        try {
+            r = zipExtract(zip.getAbsolutePath().getBytes(StandardCharsets.UTF_8),
+                    prefix.getBytes(StandardCharsets.UTF_8),
+                    dest.getAbsolutePath().getBytes(StandardCharsets.UTF_8));
+        } catch (Throwable t) {
+            return false;
+        }
+        if (r == null || r.length < 1) return false;
+        if (r[0] == 0) return true;
+        if (r[0] == 1) return false;
+        throw new java.io.IOException(new String(r, 1, r.length - 1, StandardCharsets.UTF_8));
+    }
 
     /** SHA-1 file, atau null kalau Rust tidak tersedia / gagal baca. */
     public static byte[] sha1(File f) {
