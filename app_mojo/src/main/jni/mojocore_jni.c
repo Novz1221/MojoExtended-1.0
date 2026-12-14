@@ -13,6 +13,8 @@ extern size_t mojo_ui_start(void *env, void *surface, int32_t mode, uint32_t arg
 extern void mojo_ui_set_level(size_t h, int32_t level);
 extern void mojo_ui_set_visible(size_t h, int32_t visible);
 extern void mojo_ui_stop(size_t h);
+extern void mojo_ui_set_style(size_t h, uint32_t track, uint32_t thumb, int32_t pressed);
+extern int32_t mojo_render_circle(int32_t size, uint32_t argb, uint32_t *out);
 extern uint8_t *mojo_zip_extract(const uint8_t *zip, size_t zip_len, const uint8_t *prefix, size_t prefix_len,
                                  const uint8_t *dest, size_t dest_len, int32_t *out_status, size_t *out_len);
 
@@ -112,4 +114,23 @@ Java_git_artdeell_mojo_utils_RustCore_uiSetVisible(JNIEnv *env, jclass cls, jlon
 JNIEXPORT void JNICALL
 Java_git_artdeell_mojo_utils_RustCore_uiStop(JNIEnv *env, jclass cls, jlong h) {
     mojo_ui_stop((size_t) h);
+}
+
+JNIEXPORT void JNICALL
+Java_git_artdeell_mojo_utils_RustCore_uiSetStyle(JNIEnv *env, jclass cls, jlong h, jint track, jint thumb, jboolean pressed) {
+    mojo_ui_set_style((size_t) h, (uint32_t) track, (uint32_t) thumb, pressed ? 1 : 0);
+}
+
+JNIEXPORT jintArray JNICALL
+Java_git_artdeell_mojo_utils_RustCore_renderCircle(JNIEnv *env, jclass cls, jint size, jint argb) {
+    if (size <= 0 || size > 4096) return NULL;
+    uint32_t *buf = (uint32_t *) malloc((size_t) size * (size_t) size * sizeof(uint32_t));
+    if (buf == NULL) return NULL;
+    jintArray res = NULL;
+    if (mojo_render_circle(size, (uint32_t) argb, buf) == 1) {
+        res = (*env)->NewIntArray(env, size * size);
+        if (res != NULL) (*env)->SetIntArrayRegion(env, res, 0, size * size, (const jint *) buf);
+    }
+    free(buf);
+    return res;
 }

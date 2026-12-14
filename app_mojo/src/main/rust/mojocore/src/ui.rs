@@ -5,13 +5,21 @@
 //!    (di Android dicari dengan dlsym dari libandroid.so, jadi tidak ada ketergantungan link).
 use std::f32::consts::PI;
 use std::os::raw::{c_char, c_int, c_void};
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 pub const MODE_SPINNER: i32 = 0;
 pub const MODE_EQUALIZER: i32 = 1;
+/// Bar progres horizontal: level 0..1 = persen terisi, level < 0 = indeterminate (segmen bergeser).
+pub const MODE_BAR: i32 = 2;
+/// Penggeser (seek/volume): level 0..1000 = posisi. Warna isi = argb; warna jalur dan jempol lewat set_style.
+pub const MODE_SLIDER: i32 = 3;
+/// Dipakai bersama oleh Rust dan Java: tinggi jempol (radius) dan jalur sebagai pecahan tinggi view.
+pub const SLIDER_THUMB: f32 = 0.27;
+pub const SLIDER_PRESS_GROW: f32 = 1.35;
+pub const SLIDER_TRACK: f32 = 0.18;
 
 /// Indeks baris terakhir dengan `times[i] <= pos + slack`, atau -1. `times` harus terurut naik.
 pub fn lyric_index(times: &[i64], pos: i64, slack: i64) -> i32 {
@@ -64,6 +72,8 @@ pub fn draw(buf: &mut [u8], w: usize, h: usize, stride: usize, mode: i32, t_ms: 
     let t = t_ms as f32 / 1000.0;
     match mode {
         MODE_EQUALIZER => draw_equalizer(buf, w, h, stride, t, clamp01(level), rgb, alpha),
+        MODE_BAR => draw_bar(buf, w, h, stride, t, level, rgb, alpha),
+        MODE_SLIDER => draw_slider(buf, w, h, stride, clamp01(level), 0.0, argb, (argb & 0x00FF_FFFF) | 0x5500_0000, argb),
         _ => draw_spinner(buf, w, h, stride, t, rgb, alpha),
     }
 }
@@ -106,6 +116,102 @@ fn rrect_cov(px: f32, py: f32, x0: f32, y0: f32, x1: f32, y1: f32, rad: f32) -> 
     let outside = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt();
     let inside = qx.max(qy).min(0.0);
     clamp01(0.5 - (outside + inside - rad))
+}
+
+/// Komposisi "over" untuk piksel premultiplied. `argb` tidak premultiplied, `cov` 0..1.
+#[inline]
+fn over(buf: &mut [u8], idx: usize, argb: u32, cov: f32) {
+    if cov <= 0.0 || idx + 4 > buf.len() {
+        return;
+    }
+    let sa = clamp01(cov) * ((argb >> 24) as f32 / 255.0);
+    if sa <= 0.0 {
+        return;
+    }
+    let src = [(argb >> 16) as u8, (argb >> 8) as u8, argb as u8];
+    for i in 0..3 {
+        let v = src[i] as f32 * sa + buf[idx + i] as f32 * (1.0 - sa);
+        buf[idx + i] = (v + 0.5).min(255.0) as u8;
+    }
+    let a = sa * 255.0 + buf[idx + 3] as f32 * (1.0 - sa);
+    buf[idx + 3] = (a + 0.5).min(255.0) as u8;
+}
+
+/// Penggeser horizontal. Jalur dan jempol memakai pecahan tinggi view (lihat SLIDER_*), jempol membesar
+/// saat `press` (0..1) naik. Tepi kiri/kanan disisakan sebesar jempol terbesar supaya tidak terpotong.
+fn draw_slider(buf: &mut [u8], w: usize, h: usize, stride: usize, progress: f32, press: f32, fill: u32, track: u32, thumb: u32) {
+    let (wf, hf) = (w as f32, h as f32);
+    let inset = hf * SLIDER_THUMB * SLIDER_PRESS_GROW;
+    let len = wf - 2.0 * inset;
+    if len <= 1.0 {
+        return;
+    }
+    let th = (hf * SLIDER_TRACK).max(2.0);
+    let (ty0, ty1) = ((hf - th) / 2.0, (hf + th) / 2.0);
+    let px = inset + progress * len;
+    let r = hf * SLIDER_THUMB * (1.0 + (SLIDER_PRESS_GROW - 1.0) * clamp01(press));
+    let cy = hf / 2.0;
+    let xs = ((inset - th / 2.0).floor().max(0.0)) as usize;
+    let xe = (((wf - inset + th / 2.0).ceil() as usize) + 1).min(w);
+    let tx0 = (px - r - 1.0).floor().max(0.0) as usize;
+    let tx1 = ((px + r + 1.0).ceil() as usize + 1).min(w);
+    let fill_end = (px).max(inset + th);
+    for y in 0..h {
+        let fy = y as f32 + 0.5;
+        for x in xs..xe {
+            let fx = x as f32 + 0.5;
+            let idx = (y * stride + x) * 4;
+            let ct = rrect_cov(fx, fy, inset - th / 2.0, ty0, wf - inset + th / 2.0, ty1, th / 2.0);
+            over(buf, idx, track, ct);
+            let cf = rrect_cov(fx, fy, inset - th / 2.0, ty0, fill_end, ty1, th / 2.0);
+            over(buf, idx, fill, cf);
+        }
+        for x in tx0..tx1 {
+            let (dx, dy) = (x as f32 + 0.5 - px, fy - cy);
+            let c = clamp01(r + 0.5 - (dx * dx + dy * dy).sqrt());
+            over(buf, (y * stride + x) * 4, thumb, c);
+        }
+    }
+}
+
+/// Lingkaran anti-alias ukuran `size` x `size`, piksel ARGB tidak premultiplied (siap untuk Bitmap.setPixels).
+pub fn circle_argb(size: usize, argb: u32) -> Vec<u32> {
+    let mut out = vec![0u32; size * size];
+    if size == 0 {
+        return out;
+    }
+    let c = size as f32 / 2.0;
+    let a = (argb >> 24) as f32;
+    for y in 0..size {
+        for x in 0..size {
+            let (dx, dy) = (x as f32 + 0.5 - c, y as f32 + 0.5 - c);
+            let cov = clamp01(c + 0.5 - (dx * dx + dy * dy).sqrt());
+            if cov > 0.0 {
+                out[y * size + x] = (((a * cov + 0.5) as u32) << 24) | (argb & 0x00FF_FFFF);
+            }
+        }
+    }
+    out
+}
+
+fn draw_bar(buf: &mut [u8], w: usize, h: usize, stride: usize, t: f32, level: f32, rgb: [u8; 3], alpha: u8) {
+    let wf = w as f32;
+    let (a, b) = if level < 0.0 {
+        let seg = wf * 0.4;
+        let start = -seg + (t / 1.4).fract() * (wf + seg);
+        (start.max(0.0), (start + seg).min(wf))
+    } else {
+        (0.0, clamp01(level) * wf)
+    };
+    if b <= a {
+        return;
+    }
+    for x in (a.floor() as usize)..(b.ceil() as usize).min(w) {
+        let cov = ((x as f32 + 1.0).min(b) - (x as f32).max(a)).clamp(0.0, 1.0);
+        for y in 0..h {
+            put(buf, (y * stride + x) * 4, rgb, alpha, cov);
+        }
+    }
 }
 
 fn draw_equalizer(buf: &mut [u8], w: usize, h: usize, stride: usize, t: f32, level: f32, rgb: [u8; 3], alpha: u8) {
@@ -198,6 +304,9 @@ struct Shared {
     stop: AtomicBool,
     visible: AtomicBool,
     level: AtomicI32, // 0..1000
+    track: AtomicU32,
+    thumb: AtomicU32,
+    press: AtomicI32, // 0..1000
 }
 
 pub struct Anim {
@@ -210,7 +319,8 @@ pub fn start(api: WinApi, win: *mut c_void, mode: i32, argb: u32) -> Option<Box<
     if win.is_null() {
         return None;
     }
-    let shared = Arc::new(Shared { stop: AtomicBool::new(false), visible: AtomicBool::new(true), level: AtomicI32::new(0) });
+    let shared = Arc::new(Shared { stop: AtomicBool::new(false), visible: AtomicBool::new(true), level: AtomicI32::new(0),
+        track: AtomicU32::new((argb & 0x00FF_FFFF) | 0x5500_0000), thumb: AtomicU32::new(argb), press: AtomicI32::new(0) });
     let sh = shared.clone();
     let wp = win as usize;
     let th = std::thread::Builder::new()
@@ -226,10 +336,22 @@ pub fn start(api: WinApi, win: *mut c_void, mode: i32, argb: u32) -> Option<Box<
     }
 }
 
+#[allow(clippy::too_many_arguments)]
+fn draw_slider_frame(buf: &mut [u8], w: usize, h: usize, stride: usize, progress: f32, press: f32, fill: u32, sh: &Shared) {
+    if w == 0 || h == 0 || stride < w || buf.len() < stride.saturating_mul(h).saturating_mul(4) {
+        return;
+    }
+    for b in buf.iter_mut().take(stride * h * 4) {
+        *b = 0;
+    }
+    draw_slider(buf, w, h, stride, progress, press, fill, sh.track.load(Ordering::Relaxed), sh.thumb.load(Ordering::Relaxed));
+}
+
 fn run(api: WinApi, win: *mut c_void, mode: i32, argb: u32, sh: Arc<Shared>) {
     unsafe { (api.set_geometry)(win, 0, 0, 1 /* RGBA_8888 */) };
     let t0 = Instant::now();
     let mut eased = 0.0f32;
+    let mut press = 0.0f32;
     let mut last = t0;
     let mut failures = 0;
     while !sh.stop.load(Ordering::Acquire) {
@@ -241,8 +363,19 @@ fn run(api: WinApi, win: *mut c_void, mode: i32, argb: u32, sh: Arc<Shared>) {
         let now = Instant::now();
         let dt = now.duration_since(last).as_secs_f32().min(0.2);
         last = now;
-        let target = sh.level.load(Ordering::Relaxed) as f32 / 1000.0;
-        eased += (target - eased) * (1.0 - (-dt * 9.0).exp()); // naik/turun halus
+        let raw = sh.level.load(Ordering::Relaxed);
+        let press_t = sh.press.load(Ordering::Relaxed) as f32 / 1000.0;
+        press += (press_t - press) * (1.0 - (-dt * 18.0).exp());
+        let shown = if mode == MODE_SLIDER {
+            raw.clamp(0, 1000) as f32 / 1000.0 // penggeser mengikuti jari tanpa jeda
+        } else if raw < 0 {
+            eased = 0.0;
+            -1.0 // indeterminate
+        } else {
+            let target = raw as f32 / 1000.0;
+            eased += (target - eased) * (1.0 - (-dt * 9.0).exp()); // naik/turun halus
+            eased
+        };
         let mut b = WinBuf::empty();
         let rc = unsafe { (api.lock)(win, &mut b, std::ptr::null_mut()) };
         if rc != 0 || b.bits.is_null() {
@@ -259,7 +392,11 @@ fn run(api: WinApi, win: *mut c_void, mode: i32, argb: u32, sh: Arc<Shared>) {
             let (w, h, s) = (b.width.max(0) as usize, b.height.max(0) as usize, b.stride.max(0) as usize);
             let bytes = s.saturating_mul(h).saturating_mul(4);
             let slice = unsafe { std::slice::from_raw_parts_mut(b.bits as *mut u8, bytes) };
-            draw(slice, w, h, s, mode, t0.elapsed().as_millis() as u64, eased, argb);
+            if mode == MODE_SLIDER {
+                draw_slider_frame(slice, w, h, s, shown, press, argb, &sh);
+            } else {
+                draw(slice, w, h, s, mode, t0.elapsed().as_millis() as u64, shown, argb);
+            }
         }
         unsafe { (api.unlock_post)(win) };
         // ~30 fps; bagi tidur supaya stop cepat terdeteksi
@@ -270,7 +407,12 @@ fn run(api: WinApi, win: *mut c_void, mode: i32, argb: u32, sh: Arc<Shared>) {
 
 impl Anim {
     pub fn set_level(&self, l: i32) {
-        self.shared.level.store(l.clamp(0, 1000), Ordering::Relaxed);
+        self.shared.level.store(l.clamp(-1, 1000), Ordering::Relaxed);
+    }
+    pub fn set_style(&self, track: u32, thumb: u32, pressed: bool) {
+        self.shared.track.store(track, Ordering::Relaxed);
+        self.shared.thumb.store(thumb, Ordering::Relaxed);
+        self.shared.press.store(if pressed { 1000 } else { 0 }, Ordering::Relaxed);
     }
     pub fn set_visible(&self, v: bool) {
         self.shared.visible.store(v, Ordering::Release);
@@ -326,4 +468,22 @@ pub unsafe extern "C" fn mojo_ui_stop(h: usize) {
     if h != 0 {
         Box::from_raw(h as *mut Anim).stop();
     }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn mojo_ui_set_style(h: usize, track: u32, thumb: u32, pressed: c_int) {
+    if h != 0 {
+        (*(h as *const Anim)).set_style(track, thumb, pressed != 0);
+    }
+}
+
+/// Isi `out` (size*size uint32) dengan lingkaran ARGB. Return 1 kalau berhasil.
+#[no_mangle]
+pub unsafe extern "C" fn mojo_render_circle(size: c_int, argb: u32, out: *mut u32) -> c_int {
+    if size <= 0 || size > 4096 || out.is_null() {
+        return 0;
+    }
+    let v = circle_argb(size as usize, argb);
+    std::ptr::copy_nonoverlapping(v.as_ptr(), out, v.len());
+    1
 }

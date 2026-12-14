@@ -14,12 +14,16 @@ import android.view.View;
 public final class RustAnimView extends TextureView implements TextureView.SurfaceTextureListener {
     public static final int SPINNER = 0;
     public static final int EQUALIZER = 1;
+    public static final int BAR = 2;
+    public static final int SLIDER = 3;
 
     private final int mode;
     private final int argb;
     private Surface surface;
     private long handle;
-    private float level;
+    private int raw;
+    private int track, thumb;
+    private boolean pressedStyle, hasStyle;
 
     public static RustAnimView create(Context c, int mode, int argb) {
         if (!RustCore.available) return null;
@@ -34,10 +38,28 @@ public final class RustAnimView extends TextureView implements TextureView.Surfa
         setSurfaceTextureListener(this);
     }
 
-    /** 0..1, hanya dipakai equalizer (0 = diam, 1 = bergerak penuh). */
+    /** 0..1, dipakai equalizer (0 = diam, 1 = bergerak penuh) dan bar (persen terisi). */
     public void setLevel(float l) {
-        level = Math.max(0f, Math.min(1f, l));
-        if (handle != 0) RustCore.uiSetLevel(handle, Math.round(level * 1000f));
+        setRaw(Math.round(Math.max(0f, Math.min(1f, l)) * 1000f));
+    }
+
+    /** Bar progres: 0..100 = persen, negatif = indeterminate. */
+    public void setPercent(int percent) {
+        setRaw(percent < 0 ? -1 : Math.min(100, percent) * 10);
+    }
+
+    /** Penggeser: warna jalur, warna jempol, dan apakah jempol sedang ditekan (membesar). */
+    public void setStyle(int trackArgb, int thumbArgb, boolean pressed) {
+        track = trackArgb;
+        thumb = thumbArgb;
+        pressedStyle = pressed;
+        hasStyle = true;
+        if (handle != 0) RustCore.uiSetStyle(handle, track, thumb, pressed);
+    }
+
+    private void setRaw(int r) {
+        raw = r;
+        if (handle != 0) RustCore.uiSetLevel(handle, raw);
     }
 
     private void stop() {
@@ -61,7 +83,8 @@ public final class RustAnimView extends TextureView implements TextureView.Surfa
             surface = null;
             return;
         }
-        RustCore.uiSetLevel(handle, Math.round(level * 1000f));
+        RustCore.uiSetLevel(handle, raw);
+        if (hasStyle) RustCore.uiSetStyle(handle, track, thumb, pressedStyle);
         RustCore.uiSetVisible(handle, isShown());
     }
 

@@ -32,6 +32,18 @@ public final class RustCore {
     static native void uiSetLevel(long handle, int level);
     static native void uiSetVisible(long handle, boolean visible);
     static native void uiStop(long handle);
+    static native void uiSetStyle(long handle, int track, int thumb, boolean pressed);
+    private static native int[] renderCircle(int size, int argb);
+
+    /** Piksel ARGB (tidak premultiplied) lingkaran size x size, atau null kalau Rust tidak tersedia. */
+    public static int[] circlePixels(int size, int argb) {
+        if (!available || size <= 0) return null;
+        try {
+            return renderCircle(size, argb);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
 
     /** Indeks baris lirik aktif (times terurut naik). -2 = Rust tidak tersedia, pakai jalur Java. */
     public static int lyricIndexOf(long[] times, long pos, long slack) {

@@ -89,6 +89,17 @@ public class ProgressLayout extends ConstraintLayout implements View.OnClickList
         mLinearLayout = findViewById(R.id.progress_linear_layout);
         mTaskNumberDisplayer = findViewById(R.id.progress_textview);
         mFlipArrow = findViewById(R.id.progress_flip_arrow);
+        // putaran di kiri: digambar Rust bila tersedia
+        View spin = findViewById(R.id.progress_generic_progressbar);
+        git.artdeell.mojo.utils.RustAnimView rust = git.artdeell.mojo.utils.RustAnimView.create(
+                getContext(), git.artdeell.mojo.utils.RustAnimView.SPINNER, 0xFFFFFFFF);
+        if (spin != null && rust != null && spin.getParent() == this) {
+            int index = indexOfChild(spin);
+            android.view.ViewGroup.LayoutParams lp = spin.getLayoutParams();
+            removeView(spin);
+            rust.setId(R.id.progress_generic_progressbar);
+            addView(rust, index, lp);
+        }
         setBackgroundColor(getResources().getColor(R.color.background_bottom_bar));
         setOnClickListener(this);
     }
@@ -150,13 +161,12 @@ public class ProgressLayout extends ConstraintLayout implements View.OnClickList
 
     class LayoutProgressListener implements ProgressListener {
         final String progressKey;
-        final TextProgressBar textView;
+        final ProgressRow row;
         final LinearLayout.LayoutParams params;
         boolean isAttached = false;
         public LayoutProgressListener(String progressKey) {
             this.progressKey = progressKey;
-            textView = new TextProgressBar(getContext());
-            textView.setTextPadding(getContext().getResources().getDimensionPixelOffset(R.dimen._6sdp));
+            row = new ProgressRow(getContext(), getContext().getResources().getDimensionPixelOffset(R.dimen._6sdp));
             params = new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, getResources().getDimensionPixelOffset(R.dimen._20sdp));
             params.bottomMargin = getResources().getDimensionPixelOffset(R.dimen._6sdp);
             ProgressKeeper.addListener(progressKey, this);
@@ -165,7 +175,7 @@ public class ProgressLayout extends ConstraintLayout implements View.OnClickList
         public void onProgressStarted() {
             post(()-> {
                 Log.i("ProgressLayout", "onProgressStarted");
-                if(!isAttached) mLinearLayout.addView(textView, params);
+                if(!isAttached) mLinearLayout.addView(row.view, params);
                 isAttached = true;
             });
         }
@@ -173,17 +183,17 @@ public class ProgressLayout extends ConstraintLayout implements View.OnClickList
         @Override
         public void onProgressUpdated(int progress, int resid, Object... va) {
             post(()-> {
-                textView.setProgress(progress);
-                if(resid != -1) textView.setText(getContext().getString(resid, va));
-                else if(va.length > 0 && va[0] != null)textView.setText((String)va[0]);
-                else textView.setText("");
+                row.setProgress(progress);
+                if(resid != -1) row.setText(getContext().getString(resid, va));
+                else if(va.length > 0 && va[0] != null) row.setText((String)va[0]);
+                else row.setText("");
             });
         }
 
         @Override
         public void onProgressEnded() {
             post(()-> {
-                mLinearLayout.removeView(textView);
+                mLinearLayout.removeView(row.view);
                 isAttached = false;
             });
         }

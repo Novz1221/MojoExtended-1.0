@@ -108,3 +108,71 @@ fn thread_lifecycle() {
     assert!(t.elapsed().as_millis() < 500, "stop cepat");
     assert_eq!(RELEASED.load(Ordering::SeqCst), 1, "jendela dilepas tepat sekali");
 }
+
+#[test]
+fn bar_fill_and_indeterminate() {
+    let (w, h) = (100usize, 6usize);
+    let cols = |b: &[u8]| -> Vec<usize> { (0..w).filter(|&x| b[(2 * w + x) * 4 + 3] > 0).collect() };
+    let mut b = vec![0u8; w * h * 4];
+    draw(&mut b, w, h, w, MODE_BAR, 0, 0.0, 0xFFFFFFFF);
+    assert!(cols(&b).is_empty());
+    draw(&mut b, w, h, w, MODE_BAR, 0, 0.5, 0xFFFFFFFF);
+    let c = cols(&b);
+    assert_eq!((c.first().copied(), c.last().copied()), (Some(0), Some(49)));
+    draw(&mut b, w, h, w, MODE_BAR, 0, 1.0, 0xFFFFFFFF);
+    assert_eq!(cols(&b).len(), 100);
+    draw(&mut b, w, h, w, MODE_BAR, 0, 0.255, 0xFFFFFFFF); // tepi pecahan
+    assert_eq!(b[(2 * w + 25) * 4 + 3], 128);
+    // indeterminate: segmen 40% yang bergeser
+    draw(&mut b, w, h, w, MODE_BAR, 700, -1.0, 0xFFFFFFFF);
+    let c1 = cols(&b);
+    assert!(!c1.is_empty() && c1.len() <= 41);
+    draw(&mut b, w, h, w, MODE_BAR, 1000, -1.0, 0xFFFFFFFF);
+    assert_ne!(c1, cols(&b));
+    draw(&mut b, w, h, w, MODE_BAR, 0, 5.0, 0xFFFFFFFF); // di luar rentang: dijepit
+    assert_eq!(cols(&b).len(), 100);
+}
+
+fn px(b: &[u8], w: usize, x: usize, y: usize) -> [u8; 4] {
+    let i = (y * w + x) * 4;
+    [b[i], b[i + 1], b[i + 2], b[i + 3]]
+}
+
+#[test]
+fn slider_track_fill_thumb() {
+    let (w, h) = (200usize, 28usize);
+    let mut b = vec![0u8; w * h * 4];
+    // fill putih, level 0.5: kiri jempol terisi putih, kanan jempol hanya jalur redup
+    draw(&mut b, w, h, w, MODE_SLIDER, 0, 0.5, 0xFFFFFFFF);
+    let mid = h / 2;
+    let left = px(&b, w, 40, mid);
+    let right = px(&b, w, 160, mid);
+    assert_eq!(left[3], 255, "bagian terisi penuh");
+    assert!(right[3] > 0 && right[3] < 150, "jalur redup di kanan: {:?}", right);
+    // jempol di tengah: lingkaran lebih tinggi dari jalur
+    let above = px(&b, w, 100, mid - 6);
+    assert!(above[3] > 200, "jempol menjulang di atas jalur");
+    assert_eq!(px(&b, w, 40, mid - 6)[3], 0, "jauh dari jempol, di atas jalur kosong");
+    // 0 = jempol di kiri; 1 = kanan, tidak keluar buffer
+    for lv in [0.0f32, 1.0] {
+        let mut c = vec![0u8; w * h * 4];
+        draw(&mut c, w, h, w, MODE_SLIDER, 0, lv, 0xFF3399FF);
+        assert!(alpha_sum(&c) > 0);
+        for p in c.chunks(4) { assert!(p[0] <= p[3] && p[1] <= p[3] && p[2] <= p[3]); }
+    }
+    let mut tiny = vec![0u8; 4 * 4 * 4];
+    draw(&mut tiny, 4, 4, 4, MODE_SLIDER, 0, 0.5, 0xFFFFFFFF); // terlalu kecil: tanpa panik
+}
+
+#[test]
+fn circle_bitmap() {
+    let v = circle_argb(40, 0xFF3A3D47);
+    assert_eq!(v[20 * 40 + 20], 0xFF3A3D47);
+    assert_eq!(v[0], 0);
+    assert_eq!(v[39], 0);
+    let edge = v[20 * 40 + 0] >> 24;
+    assert!(edge > 0 && edge <= 255);
+    assert!(circle_argb(0, 0xFFFFFFFF).is_empty());
+    // setengah transparan
+    assert_eq!(circle_argb(10, 0x80FF0000)[5 * 10 + 5] >> 24, 0x80);
+}

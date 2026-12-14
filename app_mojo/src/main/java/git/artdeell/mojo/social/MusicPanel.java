@@ -33,6 +33,7 @@ import git.artdeell.mojo.social.music.YouTubeMusicApi;
 import git.artdeell.mojo.utils.M3Dialog;
 import git.artdeell.mojo.utils.RustAnimView;
 import git.artdeell.mojo.utils.RustCore;
+import git.artdeell.mojo.utils.RustShapes;
 
 import java.util.List;
 
@@ -62,7 +63,7 @@ public final class MusicPanel {
     private TextView coverHint, title, artist;
     private ImageView btnPlay, btnRepeat;
     private String shownThumb = "";
-    private SeekBar seek;
+    private MusicSlider seek;
     private TextView timeNow, timeTotal;
     private boolean seeking;
 
@@ -95,7 +96,7 @@ public final class MusicPanel {
 
     // volume + playlist
     private LinearLayout volumeRow;
-    private SeekBar volSeek;
+    private MusicSlider volSeek;
     private TextView volText;
     private LinearLayout plBody;
     private ScrollView plScroll;
@@ -257,40 +258,29 @@ public final class MusicPanel {
         col.addView(lyricBox, new LinearLayout.LayoutParams(-1, -2));
 
         // penggeser waktu
-        seek = new SeekBar(act);
-        seek.setMax(1000);
-        seek.setPadding(dp(4), 0, dp(4), 0);
-        seek.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFFE6E6E6));
-        GradientDrawable thumb = new GradientDrawable();
-        thumb.setShape(GradientDrawable.OVAL);
-        thumb.setColor(0xFFF2F2F2);
-        thumb.setSize(dp(12), dp(12));
-        seek.setThumb(thumb);
-        seek.setSplitTrack(false);
-        seek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0xFF6A6A6A));
         timeNow = label("0:00", 9, C_SUB, false);
         timeTotal = label("0:00", 9, C_SUB, false);
-        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        seek = new MusicSlider(act, 1000, 0xFFE6E6E6, 0xFF6A6A6A, 0xFFF2F2F2, dp(12), dp(4), new MusicSlider.Listener() {
             @Override
-            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+            public void onProgress(int progress, boolean fromUser) {
                 if (fromUser) timeNow.setText(fmt((long) (progress / 1000.0 * totalMs())));
             }
 
             @Override
-            public void onStartTrackingTouch(SeekBar sb) {
+            public void onStart() {
                 seeking = true;
             }
 
             @Override
-            public void onStopTrackingTouch(SeekBar sb) {
+            public void onStop(int progress) {
                 seeking = false;
                 long total = totalMs();
-                if (total > 0) player.seekTo((int) (sb.getProgress() / 1000.0 * total));
+                if (total > 0) player.seekTo((int) (progress / 1000.0 * total));
             }
         });
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, dp(22));
         sl.topMargin = dp(8);
-        col.addView(seek, sl);
+        col.addView(seek.view, sl);
         LinearLayout times = new LinearLayout(act);
         times.setPadding(dp(4), 0, dp(4), 0);
         times.addView(timeNow, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -409,34 +399,23 @@ public final class MusicPanel {
         ic.setImageResource(R.drawable.ic_music_volume);
         ic.setColorFilter(C_SUB);
         row.addView(ic, new LinearLayout.LayoutParams(dp(20), dp(20)));
-        volSeek = new SeekBar(act);
-        volSeek.setMax(100);
-        volSeek.setPadding(dp(10), 0, dp(10), 0);
-        volSeek.setProgressTintList(android.content.res.ColorStateList.valueOf(C_BLUE));
-        GradientDrawable thumb = new GradientDrawable();
-        thumb.setShape(GradientDrawable.OVAL);
-        thumb.setColor(C_BLUE);
-        thumb.setSize(dp(14), dp(14));
-        volSeek.setThumb(thumb);
-        volSeek.setSplitTrack(false);
-        volSeek.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(C_ROW));
         volText = label("100%", 11, C_SUB, false);
-        volSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        volSeek = new MusicSlider(act, 100, C_BLUE, C_ROW, C_BLUE, dp(14), dp(10), new MusicSlider.Listener() {
             @Override
-            public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+            public void onProgress(int progress, boolean fromUser) {
                 volText.setText(progress + "%");
                 if (fromUser) player.setVolume(progress / 100f);
             }
 
             @Override
-            public void onStartTrackingTouch(SeekBar sb) { }
+            public void onStart() { }
 
             @Override
-            public void onStopTrackingTouch(SeekBar sb) { }
+            public void onStop(int progress) { }
         });
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(28), 1f);
         sp.leftMargin = dp(6);
-        row.addView(volSeek, sp);
+        row.addView(volSeek.view, sp);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(36), -2);
         row.addView(volText, tp);
         return row;
@@ -1012,7 +991,8 @@ public final class MusicPanel {
         b.setColorFilter(tint);
         int pad = dp(sizeDp * 0.27f);
         b.setPadding(pad, pad, pad, pad);
-        b.setBackground(circleBg(bgColor));
+        android.graphics.drawable.Drawable rb = RustShapes.circle(act, dp(sizeDp), bgColor);
+        b.setBackground(rb != null ? rb : circleBg(bgColor));
         b.setClickable(true);
         b.setOnClickListener(click);
         pressFx(b, 0.86f);
