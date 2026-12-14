@@ -231,3 +231,61 @@ macro_rules! cs {
         concat!($s, "\0").as_ptr() as *const std::os::raw::c_char
     };
 }
+
+// ---------------- tambahan untuk mojoawt ----------------
+pub unsafe fn get_string_length(env: Env, s: jstring) -> jsize {
+    let f: unsafe extern "C" fn(Env, jstring) -> jsize = slot(tbl(env), E::GetStringLength);
+    f(env, s)
+}
+pub unsafe fn get_string_chars(env: Env, s: jstring) -> *const u16 {
+    let f: unsafe extern "C" fn(Env, jstring, *mut jboolean) -> *const u16 = slot(tbl(env), E::GetStringChars);
+    f(env, s, std::ptr::null_mut())
+}
+pub unsafe fn release_string_chars(env: Env, s: jstring, p: *const u16) {
+    let f: unsafe extern "C" fn(Env, jstring, *const u16) = slot(tbl(env), E::ReleaseStringChars);
+    f(env, s, p)
+}
+pub unsafe fn get_primitive_array_critical(env: Env, a: jarray) -> *mut c_void {
+    let f: unsafe extern "C" fn(Env, jarray, *mut jboolean) -> *mut c_void = slot(tbl(env), E::GetPrimitiveArrayCritical);
+    f(env, a, std::ptr::null_mut())
+}
+pub unsafe fn release_primitive_array_critical(env: Env, a: jarray, p: *mut c_void, mode: jint) {
+    let f: unsafe extern "C" fn(Env, jarray, *mut c_void, jint) = slot(tbl(env), E::ReleasePrimitiveArrayCritical);
+    f(env, a, p, mode)
+}
+pub unsafe fn get_field_id(env: Env, cls: jclass, name: *const c_char, sig: *const c_char) -> *mut c_void {
+    let f: unsafe extern "C" fn(Env, jclass, *const c_char, *const c_char) -> *mut c_void = slot(tbl(env), E::GetFieldID);
+    f(env, cls, name, sig)
+}
+pub unsafe fn get_int_field(env: Env, o: jobject, fid: *mut c_void) -> jint {
+    let f: unsafe extern "C" fn(Env, jobject, *mut c_void) -> jint = slot(tbl(env), E::GetIntField);
+    f(env, o, fid)
+}
+pub unsafe fn set_int_field(env: Env, o: jobject, fid: *mut c_void, v: jint) {
+    let f: unsafe extern "C" fn(Env, jobject, *mut c_void, jint) = slot(tbl(env), E::SetIntField);
+    f(env, o, fid, v)
+}
+pub unsafe fn new_object_0(env: Env, cls: jclass, ctor: jmethodID) -> jobject {
+    let f: unsafe extern "C" fn(Env, jclass, jmethodID, ...) -> jobject = slot(tbl(env), E::NewObject);
+    f(env, cls, ctor)
+}
+pub unsafe fn call_static_object_method_0(env: Env, cls: jclass, m: jmethodID) -> jobject {
+    let f: unsafe extern "C" fn(Env, jclass, jmethodID, ...) -> jobject = slot(tbl(env), E::CallStaticObjectMethod);
+    f(env, cls, m)
+}
+pub unsafe fn call_object_method_1(env: Env, obj: jobject, m: jmethodID, a: jobject) -> jobject {
+    let f: unsafe extern "C" fn(Env, jobject, jmethodID, ...) -> jobject = slot(tbl(env), E::CallObjectMethod);
+    f(env, obj, m, a)
+}
+pub unsafe fn call_static_void_method_0(env: Env, cls: jclass, m: jmethodID) {
+    let f: unsafe extern "C" fn(Env, jclass, jmethodID, ...) = slot(tbl(env), E::CallStaticVoidMethod);
+    f(env, cls, m)
+}
+pub unsafe fn call_static_void_method_2(env: Env, cls: jclass, m: jmethodID, a: jobject, b: jobject) {
+    let f: unsafe extern "C" fn(Env, jclass, jmethodID, ...) = slot(tbl(env), E::CallStaticVoidMethod);
+    f(env, cls, m, a, b)
+}
+pub unsafe fn call_static_void_method_5i(env: Env, cls: jclass, m: jmethodID, a: jint, b: jint, c: jint, d: jint, e: jint) {
+    let f: unsafe extern "C" fn(Env, jclass, jmethodID, ...) = slot(tbl(env), E::CallStaticVoidMethod);
+    f(env, cls, m, a as c_int, b as c_int, c as c_int, d as c_int, e as c_int)
+}

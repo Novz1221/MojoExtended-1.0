@@ -97,7 +97,27 @@ if(RUST_OK)
     add_library(mojocore SHARED mojocore_jni.c mojort_abi.c)
     add_dependencies(mojocore mojocore_rust)
     # staticlib yang sama juga berisi loader (butuh glue ABI dan mojoexec), jadi ikut ditautkan
-target_link_libraries(mojocore PRIVATE mojocore_rs log dl mojoexec)
+    target_link_libraries(mojocore PRIVATE mojocore_rs log dl mojoexec)
+
+    # crate terpisah untuk AWT: JNI_OnLoad-nya tidak boleh ikut masuk ke libmojort
+    set(MOJOAWT_DIR "${MOJO_ROOT}/app_mojo/src/main/rust/mojoawt")
+    if(NOT EXISTS "${MOJOAWT_DIR}/Cargo.toml")
+        set(MOJOAWT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../rust/mojoawt")
+    endif()
+    set(RUST_AWT_OUT "${CMAKE_CURRENT_BINARY_DIR}/rust_awt")
+    set(RUST_AWT_LIB "${RUST_AWT_OUT}/${RUST_TARGET}/release/libmojoawt.a")
+    file(GLOB_RECURSE RUST_AWT_SRC "${MOJOAWT_DIR}/src/*.rs")
+    add_custom_command(
+            OUTPUT "${RUST_AWT_LIB}"
+            COMMAND ${CMAKE_COMMAND} -E env "CARGO_TARGET_DIR=${RUST_AWT_OUT}"
+                    ${CARGO_EXE} build --release --target ${RUST_TARGET}
+                    --manifest-path "${MOJOAWT_DIR}/Cargo.toml"
+            DEPENDS ${RUST_AWT_SRC} ${RUST_SRC} "${MOJOAWT_DIR}/Cargo.toml"
+            COMMENT "cargo build mojoawt (${RUST_TARGET})"
+            VERBATIM)
+    add_custom_target(mojoawt_rust DEPENDS "${RUST_AWT_LIB}")
+    add_library(mojoawt_rs STATIC IMPORTED)
+    set_target_properties(mojoawt_rs PROPERTIES IMPORTED_LOCATION "${RUST_AWT_LIB}")
     message(STATUS "mojocore (Rust) aktif untuk ${RUST_TARGET}")
 else()
     message(STATUS "mojocore (Rust) dilewati: cargo/target Rust tidak tersedia untuk ${ANDROID_ABI}")
@@ -132,16 +152,26 @@ else()
     message(STATUS "libmojort: versi C")
 endif()
 
-add_library(mojoawt SHARED
-		awt/awt.c
-		awt/awt_window.c
-		awt/awt_util.c
-		awt/awt_input.c
-		awt/awt_clipboard.c
-        awt/awt_mapper.c
-)
-
-target_link_libraries(mojoawt PRIVATE android log)
+if(RUST_OK AND NOT MOJO_C_NATIVE)
+    # versi Rust (src/main/rust/mojoawt); pemetaan keycode tetap di C karena memakai konstanta header NDK
+    add_library(mojoawt SHARED mojoawt_abi.c awt/awt_mapper.c)
+    add_dependencies(mojoawt mojoawt_rust)
+    target_link_libraries(mojoawt PRIVATE
+            -Wl,--whole-archive mojoawt_rs -Wl,--no-whole-archive
+            android log dl)
+    message(STATUS "libmojoawt: versi Rust")
+else()
+    add_library(mojoawt SHARED
+            awt/awt.c
+            awt/awt_window.c
+            awt/awt_util.c
+            awt/awt_input.c
+            awt/awt_clipboard.c
+            awt/awt_mapper.c
+    )
+    target_link_libraries(mojoawt PRIVATE android log)
+    message(STATUS "libmojoawt: versi C")
+endif()
 
 add_library(awt_headless SHARED 
 	awt_xawt/dummy.c
