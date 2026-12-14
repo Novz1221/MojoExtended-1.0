@@ -145,6 +145,13 @@ android {
             signingConfig signingConfigs.googlePlayBuild
             matchingFallbacks += List.of("release")
         }
+        // Build rilis untuk dipakai sendiri: tidak debuggable (lebih cepat), ditandatangani dengan kunci debug
+        // supaya tidak butuh keystore rahasia.
+        fastRelease {
+            initWith release
+            signingConfig signingConfigs.customDebug
+            matchingFallbacks += List.of("release")
+        }
         pubRelease {
             initWith release
             signingConfig signingConfigs.publicBuild

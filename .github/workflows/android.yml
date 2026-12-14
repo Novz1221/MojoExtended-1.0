@@ -100,6 +100,15 @@ jobs:
             abi=$(basename "$f" .apk | sed -E 's/^app_mojo-noruntime-//; s/-debug$//')
             mv "$f" "out/app-debug-noruntime-$abi.apk"
           done
+      - name: Build Release .apk (kunci debug)
+        run: |
+          gradle :app_mojo:assembleFullFastRelease
+          ls -l app_mojo/build/outputs/apk/full/fastRelease/
+          for f in app_mojo/build/outputs/apk/full/fastRelease/*.apk; do
+            abi=$(basename "$f" .apk | sed -E 's/^app_mojo-full-//; s/-fastRelease$//')
+            mv "$f" "out/app-release-full-$abi.apk"
+          done
+
       - name: Build Nightly Release .apk
         if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
         run: |
@@ -121,6 +130,12 @@ jobs:
         with:
           name: app-debug
           path: out/app-debug-full-*.apk
+
+      - name: Upload Release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release
+          path: out/app-release-full-*.apk
 
       - name: Upload Debug APK (No runtime)
         uses: actions/upload-artifact@v4
