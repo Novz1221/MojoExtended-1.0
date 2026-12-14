@@ -92,6 +92,10 @@ pub unsafe fn open_link(link: *const std::os::raw::c_char) {
         M_OPEN_LINK.load(Ordering::Acquire),
         js,
     );
+    // env ini milik thread yang di-attach sebagai daemon, jadi referensi lokal tidak dibersihkan otomatis
+    if !js.is_null() {
+        delete_local_ref(env, js);
+    }
 }
 
 #[no_mangle]

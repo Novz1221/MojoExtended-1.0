@@ -105,6 +105,10 @@ unsafe fn render_loop(window: usize) {
                 release_primitive_array_critical(env, arr, src as *mut c_void, 0);
             }
         }
+        // thread native tidak punya frame lokal: tanpa ini satu referensi lokal bocor tiap frame (~250/detik)
+        if !arr.is_null() {
+            delete_local_ref(env, arr);
+        }
         let now = Instant::now();
         if deadline > now {
             std::thread::sleep(deadline - now);

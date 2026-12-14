@@ -163,6 +163,12 @@ pub unsafe extern "C" fn Java_git_artdeell_mojo_awt_AWTBridge_nativeClipboardRec
     let jd = if dc.is_null() { std::ptr::null_mut() } else { new_string_utf(renv, dc) };
     let jm = if mc.is_null() { std::ptr::null_mut() } else { new_string_utf(renv, mc) };
     call_static_void_method_2(renv, cls, m, jd, jm);
+    if !jd.is_null() {
+        delete_local_ref(renv, jd);
+    }
+    if !jm.is_null() {
+        delete_local_ref(renv, jm);
+    }
     if !dc.is_null() {
         release_string_utf_chars(env, data, dc);
     }

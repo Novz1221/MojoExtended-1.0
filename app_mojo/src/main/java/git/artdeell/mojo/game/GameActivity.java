@@ -411,6 +411,12 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     @Override
     protected void onDestroy() {
         if (mMusic != null) mMusic.hide();
+        if (isFinishing()) {
+            // game ditutup: hentikan musik dan lepas MediaPlayer + antrean supaya tidak tertinggal di memori
+            try {
+                git.artdeell.mojo.social.music.MusicPlayer.get(this).release();
+            } catch (Throwable ignored) { }
+        }
         try {
             git.artdeell.mojo.webbridge.WebBridgeServer.clearActivity(this);
         } catch (Throwable ignored) { }
