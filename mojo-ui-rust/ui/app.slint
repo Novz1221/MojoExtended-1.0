@@ -1,0 +1,267 @@
+import { VerticalBox, HorizontalBox, ScrollView, Button } from "std-widgets.slint";
+
+// Palette matched to Mojo Extended 1 (res/values/colors.xml)
+export global Theme {
+    out property <color> bg: #181818;
+    out property <color> bg-bottom: #232323;
+    out property <color> bg-status: #242424;
+    out property <color> overlay: #464646;
+    out property <color> divider: #464646;
+    out property <color> text: #FFFFFF;
+    out property <color> text-secondary: #B2B2B2;
+    out property <color> mine: #91dffb;
+    out property <color> mine-text: #0f1a20;
+    out property <color> row-hover: #2a2a2a;
+}
+
+component MenuRow inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    callback clicked();
+    height: 66px;
+    background: touch.has-hover ? Theme.row-hover : transparent;
+    animate background { duration: 120ms; }
+    HorizontalBox {
+        padding-left: 18px;
+        padding-right: 18px;
+        spacing: 14px;
+        alignment: start;
+        Text {
+            text: root.icon;
+            font-size: 20px;
+            vertical-alignment: center;
+            width: 28px;
+            horizontal-alignment: center;
+            color: Theme.text;
+        }
+        Text {
+            text: root.label;
+            color: Theme.text;
+            font-size: 16px;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component SmallIconButton inherits Rectangle {
+    in property <string> icon;
+    callback clicked();
+    width: 52px;
+    height: 52px;
+    background: touch.has-hover ? Theme.row-hover : transparent;
+    border-radius: 4px;
+    Text {
+        text: root.icon;
+        font-size: 20px;
+        color: Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+component MinePlayButton inherits Rectangle {
+    in property <string> label;
+    callback clicked();
+    height: 62px;
+    border-radius: 6px;
+    background: touch.pressed ? #74c8e6 : Theme.mine;
+    animate background { duration: 80ms; }
+    Text {
+        text: root.label;
+        color: Theme.mine-text;
+        font-size: 18px;
+        font-weight: 700;
+        letter-spacing: 1.5px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    touch := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component AppWindow inherits Window {
+    title: "Mojo Extended 1 beta 1";
+    background: Theme.bg;
+    min-width: 420px;
+    min-height: 700px;
+    preferred-width: 480px;
+    preferred-height: 800px;
+
+    // Callbacks (UI-only: wire these to real logic in Rust/Java as needed)
+    callback open-settings();
+    callback select-account();
+    callback manage-files();
+    callback download();
+    callback custom-skin();
+    callback custom-controls();
+    callback install-jar();
+    callback share-logs();
+    callback open-directory();
+    callback edit-profile();
+    callback play();
+    callback select-version();
+
+    in-out property <string> current-account: "No account selected";
+    in-out property <string> current-version: "No version selected";
+    in-out property <string> status: "";
+
+    VerticalLayout {
+        // ---- Top bar (account_spinner + setting_button) ----
+        Rectangle {
+            height: 52px;
+            background: Theme.bg;
+            HorizontalLayout {
+                // Account spinner area
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: acct.has-hover ? Theme.row-hover : transparent;
+                    HorizontalBox {
+                        padding-left: 16px;
+                        padding-right: 8px;
+                        alignment: start;
+                        Text {
+                            text: "👤";
+                            font-size: 18px;
+                            vertical-alignment: center;
+                            width: 28px;
+                        }
+                        Text {
+                            text: root.current-account;
+                            color: Theme.text;
+                            font-size: 15px;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                    acct := TouchArea { clicked => { root.select-account(); } }
+                }
+                // Settings button
+                SmallIconButton {
+                    icon: "☰";
+                    clicked => { root.open-settings(); }
+                }
+            }
+        }
+
+        // ---- Main content (fragment_launcher) ----
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.bg;
+            ScrollView {
+                width: 100%;
+                height: 100%;
+                VerticalLayout {
+                    width: 100%;
+
+                    // Top row: Manage file | Download (split)
+                    HorizontalLayout {
+                        height: 66px;
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            background: m1.has-hover ? Theme.row-hover : transparent;
+                            HorizontalBox {
+                                padding-left: 18px;
+                                spacing: 14px;
+                                alignment: start;
+                                Text { text: "📦"; font-size: 20px; vertical-alignment: center; width: 28px; horizontal-alignment: center; }
+                                Text { text: "Manage file"; color: Theme.text; font-size: 16px; vertical-alignment: center; }
+                            }
+                            m1 := TouchArea { clicked => { root.manage-files(); } }
+                        }
+                        // divider
+                        Rectangle { width: 2px; background: Theme.divider; margin-top: 14px; margin-bottom: 14px; }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            background: m2.has-hover ? Theme.row-hover : transparent;
+                            HorizontalBox {
+                                padding-left: 18px;
+                                spacing: 14px;
+                                alignment: start;
+                                Text { text: "⬇"; font-size: 20px; vertical-alignment: center; width: 28px; horizontal-alignment: center; }
+                                Text { text: "Download"; color: Theme.text; font-size: 16px; vertical-alignment: center; }
+                            }
+                            m2 := TouchArea { clicked => { root.download(); } }
+                        }
+                    }
+
+                    MenuRow { icon: "🧑"; label: "Custom skin"; clicked => { root.custom-skin(); } }
+                    MenuRow { icon: "🎮"; label: "Custom controls"; clicked => { root.custom-controls(); } }
+                    MenuRow { icon: "☕"; label: "Execute a .jar"; clicked => { root.install-jar(); } }
+                    MenuRow { icon: "📤"; label: "Share log file"; clicked => { root.share-logs(); } }
+                    MenuRow { icon: "📁"; label: "Open game directory"; clicked => { root.open-directory(); } }
+
+                    // Status line (UI-only feedback)
+                    if root.status != "" : Rectangle {
+                        height: 36px;
+                        HorizontalBox {
+                            padding-left: 18px;
+                            Text {
+                                text: root.status;
+                                color: Theme.text-secondary;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- Bottom area (version spinner + edit + play) ----
+        Rectangle {
+            background: Theme.bg-bottom;
+            VerticalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                padding-top: 6px;
+                padding-bottom: 15px;
+                spacing: 10px;
+
+                // Version row
+                HorizontalLayout {
+                    height: 52px;
+                    spacing: 4px;
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        background: ver.has-hover ? Theme.row-hover : transparent;
+                        border-radius: 4px;
+                        HorizontalBox {
+                            padding-left: 12px;
+                            padding-right: 12px;
+                            spacing: 10px;
+                            Text { text: "⛏"; font-size: 20px; vertical-alignment: center; width: 28px; horizontal-alignment: center; }
+                            Text {
+                                text: root.current-version;
+                                color: Theme.text;
+                                font-size: 15px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                            Text { text: "▾"; color: Theme.text-secondary; font-size: 16px; vertical-alignment: center; }
+                        }
+                        ver := TouchArea { clicked => { root.select-version(); } }
+                    }
+                    SmallIconButton {
+                        icon: "✎";
+                        clicked => { root.edit-profile(); }
+                    }
+                }
+
+                // Play button
+                HorizontalLayout {
+                    padding-left: 9px;
+                    padding-right: 9px;
+                    MinePlayButton {
+                        horizontal-stretch: 1;
+                        label: "PLAY";
+                        clicked => { root.play(); }
+                    }
+                }
+            }
+        }
+    }
+}

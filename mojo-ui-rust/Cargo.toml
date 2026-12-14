@@ -1,0 +1,11 @@
+[package]
+name = "mojo-ui-rust"
+version = "0.1.0"
+edition = "2021"
+description = "Rust/Slint UI rewrite of Mojo Extended 1 launcher (UI only)"
+
+[dependencies]
+slint = "1.8"
+
+[build-dependencies]
+slint-build = "1.8"
