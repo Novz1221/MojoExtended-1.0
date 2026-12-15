@@ -34,8 +34,10 @@ public class HashUtils {
     }
 
     public static String longHash(String source) {
+        byte[] stringBytes = source.getBytes(StandardCharsets.UTF_8);
+        String key = RustCore.downloadKey(stringBytes);
+        if (key != null) return key;
         try {
-            byte[] stringBytes = source.getBytes(StandardCharsets.UTF_8);
             MessageDigest digest = MessageDigest.getInstance("SHA-1");
             digest.update(stringBytes);
             byte[] hashBytes = digest.digest();
@@ -46,11 +48,9 @@ public class HashUtils {
     }
 
     public static boolean compareSHA1(File f, String sourceSHA) throws IOException{
+        int result = RustCore.checkDownload(f, sourceSHA);
+        if (result >= 0) return result == 1;
         try {
-            byte[] rustHash = RustCore.sha1(f);
-            if (rustHash != null) {
-                return Arrays.equals(rustHash, Hex.decodeHex(sourceSHA.toCharArray()));
-            }
             MessageDigest messageDigest = MessageDigest.getInstance("SHA-1");
             byte[] wantedBytes = Hex.decodeHex(sourceSHA.toCharArray());
             byte[] localFileBytes = fileHash(messageDigest, f);

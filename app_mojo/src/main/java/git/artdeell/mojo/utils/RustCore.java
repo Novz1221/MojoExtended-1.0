@@ -24,6 +24,8 @@ public final class RustCore {
     private RustCore() {}
 
     private static native byte[] hashFile(byte[] path, boolean sha256);
+    private static native String longHash(byte[] input);
+    private static native int verifySha1(byte[] path, byte[] expected);
     private static native byte[] parseLrc(byte[] utf8);
     private static native int skinSlim(byte[] png);
     private static native byte[] zipExtract(byte[] zip, byte[] prefix, byte[] dest);
@@ -74,6 +76,26 @@ public final class RustCore {
         if (r[0] == 0) return true;
         if (r[0] == 1) return false;
         throw new java.io.IOException(new String(r, 1, r.length - 1, StandardCharsets.UTF_8));
+    }
+
+    static String downloadKey(byte[] input) {
+        if (!available) return null;
+        try {
+            return longHash(input);
+        } catch (UnsatisfiedLinkError ignored) {
+            return null;
+        }
+    }
+
+    /** 1 = cocok, 0 = berbeda, -1 = gunakan pemeriksaan Java. */
+    static int checkDownload(File file, String expected) {
+        if (!available || expected.length() != 40) return -1;
+        try {
+            return verifySha1(file.getAbsolutePath().getBytes(StandardCharsets.UTF_8),
+                    expected.getBytes(StandardCharsets.UTF_8));
+        } catch (UnsatisfiedLinkError ignored) {
+            return -1;
+        }
     }
 
     /** SHA-1 file, atau null kalau Rust tidak tersedia / gagal baca. */

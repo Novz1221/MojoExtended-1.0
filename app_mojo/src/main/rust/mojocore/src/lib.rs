@@ -6,6 +6,7 @@ mod lrc;
 mod png;
 pub use png::skin_slim;
 mod sha;
+mod download;
 pub mod ui;
 
 use std::os::raw::c_int;

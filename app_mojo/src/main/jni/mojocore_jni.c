@@ -5,6 +5,8 @@
 #include <string.h>
 
 extern int32_t mojo_hash_file(const uint8_t *path, size_t len, int32_t kind, uint8_t *out);
+extern void mojo_long_hash(const uint8_t *input, size_t len, char out[28]);
+extern int32_t mojo_verify_sha1(const uint8_t *path, size_t len, const uint8_t hex[40]);
 extern uint8_t *mojo_parse_lrc(const uint8_t *data, size_t len, size_t *out_len);
 extern void mojo_free(uint8_t *p, size_t len);
 extern int32_t mojo_skin_slim(const uint8_t *data, size_t len);
@@ -17,6 +19,31 @@ extern void mojo_ui_set_style(size_t h, uint32_t track, uint32_t thumb, int32_t 
 extern int32_t mojo_render_circle(int32_t size, uint32_t argb, uint32_t *out);
 extern uint8_t *mojo_zip_extract(const uint8_t *zip, size_t zip_len, const uint8_t *prefix, size_t prefix_len,
                                  const uint8_t *dest, size_t dest_len, int32_t *out_status, size_t *out_len);
+
+JNIEXPORT jstring JNICALL
+Java_git_artdeell_mojo_utils_RustCore_longHash(JNIEnv *env, jclass cls, jbyteArray input) {
+    jsize n = (*env)->GetArrayLength(env, input);
+    jbyte *p = (*env)->GetByteArrayElements(env, input, NULL);
+    if (!p) return NULL;
+    char key[28];
+    mojo_long_hash((const uint8_t *)p, (size_t)n, key);
+    (*env)->ReleaseByteArrayElements(env, input, p, JNI_ABORT);
+    return (*env)->NewStringUTF(env, key);
+}
+
+JNIEXPORT jint JNICALL
+Java_git_artdeell_mojo_utils_RustCore_verifySha1(JNIEnv *env, jclass cls, jbyteArray path, jbyteArray expected) {
+    if ((*env)->GetArrayLength(env, expected) != 40) return -1;
+    jbyte hex[40];
+    (*env)->GetByteArrayRegion(env, expected, 0, 40, hex);
+    if ((*env)->ExceptionCheck(env)) return -1;
+    jsize n = (*env)->GetArrayLength(env, path);
+    jbyte *p = (*env)->GetByteArrayElements(env, path, NULL);
+    if (!p) return -1;
+    int32_t result = mojo_verify_sha1((const uint8_t *)p, (size_t)n, (const uint8_t *)hex);
+    (*env)->ReleaseByteArrayElements(env, path, p, JNI_ABORT);
+    return result;
+}
 
 JNIEXPORT jbyteArray JNICALL
 Java_git_artdeell_mojo_utils_RustCore_hashFile(JNIEnv *env, jclass cls, jbyteArray path, jboolean sha256) {
