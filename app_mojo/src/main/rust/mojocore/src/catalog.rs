@@ -503,9 +503,9 @@ mod tests {
         assert_eq!(merged["javaVersion"]["majorVersion"], 17);
         let game = merged["arguments"]["game"].as_array().unwrap();
         assert_eq!(game.len(), 3);
-        assert_eq!(game[0], "--a");
-        assert_eq!(game[1], "1");
-        assert_eq!(game[2], "--b");
+        assert_eq!(game[0].as_str(), Some("--a"));
+        assert_eq!(game[1].as_str(), Some("1"));
+        assert_eq!(game[2].as_str(), Some("--b"));
         fs::remove_dir_all(dir).unwrap();
     }
 }
