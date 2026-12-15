@@ -8,7 +8,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
-import android.util.Log;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -100,7 +100,7 @@ public class ControlButton extends TextView implements ControlInterface {
         if(mHasBitmap) setupBitmapTint();
         else setupNormalTint();
 
-        setText(properties.name);
+        if (!TextUtils.equals(getText(), properties.name)) setText(properties.name);
     }
 
     @Override
@@ -198,7 +198,6 @@ public class ControlButton extends TextView implements ControlInterface {
         //returns true a the toggle system is triggered
         if(mProperties.isToggle){
             mIsToggled = !mIsToggled;
-            invalidate();
             sendKeyPresses(mIsToggled);
             return true;
         }
@@ -206,20 +205,18 @@ public class ControlButton extends TextView implements ControlInterface {
     }
 
     public void sendKeyPresses(boolean isDown){
+        if (super.isActivated() != isDown) setActivated(isDown);
         String command = mProperties.command;
         if(command != null && !command.isEmpty()) {
-            setActivated(isDown);
             if(isDown) git.artdeell.mojo.input.CommandMacro.start(getControlLayoutParent().getGameSurface(), command);
             return;
         }
-        setActivated(isDown);
         for(int keycode : mProperties.keycodes){
             if(keycode >= KeyEvent.KEYCODE_UNKNOWN){
                 CallbackBridge.setModifiers(keycode, isDown);
                 int modifiers = CallbackBridge.getCurrentMods();
                 PLATFORM.sendKeyEvent(keycode, isDown ? 1 : 0, modifiers);
             }else{
-                Log.i("punjabilauncher", "sendSpecialKey("+keycode+","+isDown+")");
                 sendSpecialKey(keycode, isDown);
             }
         }

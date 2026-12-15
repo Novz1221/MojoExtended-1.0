@@ -9,10 +9,11 @@ fn mod_state(name: &str) -> Option<bool> {
     if name.starts_with('.') || name.contains('/') {
         return None;
     }
-    let lower = name.to_ascii_lowercase();
-    if lower.ends_with(".jar") {
+    let suffix = |ext: &[u8]| name.as_bytes()[name.len().saturating_sub(ext.len())..]
+        .eq_ignore_ascii_case(ext);
+    if suffix(b".jar") {
         Some(true)
-    } else if lower.ends_with(".jar.disabled") {
+    } else if suffix(b".jar.disabled") {
         Some(false)
     } else {
         None
@@ -21,11 +22,14 @@ fn mod_state(name: &str) -> Option<bool> {
 
 fn mods(dir: &Path) -> Option<Vec<u8>> {
     let mut entries = Vec::new();
+    let mut bytes = 0;
     for file in fs::read_dir(dir).ok()? {
         let file = file.ok()?;
         let name = file.file_name().into_string().ok()?;
         if let Some(active) = mod_state(&name) {
-            if file.path().is_file() {
+            let kind = file.file_type().ok()?;
+            if kind.is_file() || (kind.is_symlink() && file.path().is_file()) {
+                bytes += name.len() + 2;
                 let base = if active {
                     &name
                 } else {
@@ -36,13 +40,40 @@ fn mods(dir: &Path) -> Option<Vec<u8>> {
         }
     }
     entries.sort_unstable();
-    let mut out = Vec::new();
+    let mut out = Vec::with_capacity(bytes);
     for (_, active, name) in entries {
         out.push(if active { b'1' } else { b'0' });
         out.extend_from_slice(name.as_bytes());
         out.push(0);
     }
     Some(out)
+}
+
+// Same version boundary as ModFiles.baseName: [-_+]v? followed by a digit.
+fn base_name(name: &str) -> &str {
+    let bytes = name.as_bytes();
+    for i in 1..bytes.len() {
+        if matches!(bytes[i], b'-' | b'_' | b'+') {
+            let tail = &bytes[i+1..];
+            if tail.strip_prefix(b"v").unwrap_or(tail).first().is_some_and(u8::is_ascii_digit) {
+                return &name[..i];
+            }
+        }
+    }
+    name.rsplit_once('.').filter(|(base, _)| !base.is_empty()).map_or(name, |(base, _)| base)
+}
+
+fn installed(dir: &Path, base: &str) -> Option<bool> {
+    for entry in fs::read_dir(dir).ok()? {
+        let name = entry.ok()?.file_name();
+        let name = name.to_str()?;
+        if !name.ends_with(".jar") { continue; }
+        let candidate = base_name(name);
+        if candidate.eq_ignore_ascii_case(base) || (!candidate.is_ascii() && candidate.to_lowercase() == base) {
+            return Some(true);
+        }
+    }
+    Some(false)
 }
 
 fn toggle(path: &Path) -> io::Result<()> {
@@ -131,6 +162,10 @@ pub unsafe extern "C" fn mojo_catalog(
             Err(_) => 2,
         }]),
         2 => assets(s),
+        3 => {
+            let (dir, base) = s.split_once('\0')?;
+            installed(Path::new(dir), base).map(|found| vec![u8::from(found)])
+        }
         _ => None,
     });
     let Some(bytes) = result else {
@@ -145,6 +180,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn installed_versions() {
+        assert_eq!(base_name("fabric-api-0.119.jar"), "fabric-api");
+        assert_eq!(base_name("β_mod+v2.jar"), "β_mod");
+        assert_eq!(base_name("test-vx.jar"), "test-vx");
+    }
+
+    #[test]
     fn mod_lifecycle() {
         let dir = std::env::temp_dir().join(format!("mods-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
@@ -152,6 +194,8 @@ mod tests {
             fs::write(dir.join(name), b"jar").unwrap();
         }
         assert_eq!(mods(&dir).unwrap(), "0A.JAR.DISABLED\01β.jar\0".as_bytes());
+        assert_eq!(installed(&dir, "β"), Some(true));
+        assert_eq!(installed(&dir, "a"), Some(false));
         toggle(&dir.join("A.JAR.DISABLED")).unwrap();
         assert!(dir.join("A.JAR").exists());
         fs::write(dir.join("A.JAR.disabled"), b"other").unwrap();

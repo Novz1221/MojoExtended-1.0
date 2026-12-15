@@ -12,18 +12,23 @@ import androidx.annotation.NonNull;
 
 public class SurfaceViewSurfaceProvider implements SurfaceProvider {
     private SurfaceView mSurfaceView;
+    private int fixedWidth, fixedHeight;
     @Override
     public View create(Context context, SurfaceCallback callback) {
         mSurfaceView = new SurfaceView(context);
         mSurfaceView.getHolder().addCallback(new CallbackAdapter(callback));
-        if(windowWidth != 0 && windowHeight != 0)
-            mSurfaceView.getHolder().setFixedSize(windowWidth, windowHeight);
+        fixedWidth = fixedHeight = 0;
+        updateSize(windowWidth, windowHeight);
         return mSurfaceView;
     }
 
     @Override
-    public void updateSize() {
-        mSurfaceView.getHolder().setFixedSize(windowWidth, windowHeight);
+    public void updateSize(int width, int height) {
+        // The holder retains its fixed size across surface recreation.
+        if (width <= 0 || height <= 0 || (width == fixedWidth && height == fixedHeight)) return;
+        mSurfaceView.getHolder().setFixedSize(width, height);
+        fixedWidth = width;
+        fixedHeight = height;
     }
 
     private static class CallbackAdapter implements SurfaceHolder.Callback {
@@ -45,7 +50,7 @@ public class SurfaceViewSurfaceProvider implements SurfaceProvider {
 
         @Override
         public void surfaceDestroyed(@NonNull SurfaceHolder surfaceHolder) {
-            mCallback.onSurfaceDestroyed();
+            mCallback.onSurfaceDestroyed(surfaceHolder.getSurface());
         }
     }
 }

@@ -57,6 +57,7 @@ public class LauncherPreferences {
     public static boolean PREF_GYRO_INVERT_Y = false;
 
     public static boolean PREF_FORCE_VSYNC = false;
+    public static int PREF_PACING_FPS;
 
     public static boolean PREF_USE_ANGLE = false;
 
@@ -110,6 +111,11 @@ public class LauncherPreferences {
         PREF_GYRO_INVERT_X = DEFAULT_PREF.getBoolean("gyroInvertX", false);
         PREF_GYRO_INVERT_Y = DEFAULT_PREF.getBoolean("gyroInvertY", false);
         PREF_FORCE_VSYNC = DEFAULT_PREF.getBoolean("force_vsync", isDevicePowerful);
+        try {
+            PREF_PACING_FPS = Integer.parseInt(DEFAULT_PREF.getString("rust_frame_pacing", "0"));
+        } catch (NumberFormatException invalidFps) {
+            PREF_PACING_FPS = 0;
+        }
         PREF_USE_ANGLE = DEFAULT_PREF.getBoolean("use_angle", false);
         PREF_BUTTON_ALL_CAPS = DEFAULT_PREF.getBoolean("buttonAllCaps", true);
         PREF_DUMP_SHADERS = DEFAULT_PREF.getBoolean("dump_shaders", false);

@@ -4,8 +4,54 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern void mojo_pacer_config(int32_t fps, float hz);
+extern void mojo_pacer_wait(uintptr_t surface);
+extern int32_t mojo_pacer_active(void);
+
+__attribute__((visibility("default"))) int mojo_pacing_enabled(void) {
+    return mojo_pacer_active();
+}
+
+JNIEXPORT void JNICALL
+Java_git_artdeell_mojo_utils_RustCore_setPacing(JNIEnv *env, jclass cls, jint fps, jfloat hz) {
+    mojo_pacer_config(fps, hz);
+}
+
+__attribute__((visibility("default"))) void mojo_pace_frame(void *surface) {
+    mojo_pacer_wait((uintptr_t)surface);
+}
+
 extern uint8_t *mojo_catalog(int32_t op, const uint8_t *data, size_t len, size_t *out_len);
 extern void mojo_motion(int32_t kind, float factor, float *out, size_t count);
+extern void mojo_touch_batch(const float (*bounds)[4], size_t count, void *points, size_t len);
+extern int32_t mojo_gyro_step(float *state, float x, float y, float z, float w,
+                              float sensitivity, int32_t smooth, int32_t warmup);
+
+static void *direct_bytes(JNIEnv *env, jobject buffer, jlong bytes) {
+    if (!buffer || (*env)->GetDirectBufferCapacity(env, buffer) < bytes) return NULL;
+    void *p = (*env)->GetDirectBufferAddress(env, buffer);
+    return (uintptr_t)p % sizeof(float) ? NULL : p;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_git_artdeell_mojo_utils_RustCore_touchBatch(JNIEnv *env, jclass cls, jobject buffer,
+                                                jint count, jobject points, jint fingers) {
+    if (count <= 0 || fingers <= 0 || fingers > 32) return JNI_FALSE;
+    const float (*bounds)[4] = direct_bytes(env, buffer, (jlong)count * 16);
+    void *data = direct_bytes(env, points, fingers * 12);
+    if (!bounds || !data) return JNI_FALSE;
+    mojo_touch_batch(bounds, count, data, fingers);
+    return JNI_TRUE;
+}
+
+JNIEXPORT jint JNICALL
+Java_git_artdeell_mojo_utils_RustCore_gyroStep(JNIEnv *env, jclass cls, jobject buffer,
+                                              jfloat x, jfloat y, jfloat z, jfloat w,
+                                              jfloat sensitivity, jboolean smooth, jboolean warmup) {
+    float *state = direct_bytes(env, buffer, 9 * sizeof(float));
+    if (!state) return -1;
+    return mojo_gyro_step(state, x, y, z, w, sensitivity, smooth, warmup);
+}
 typedef int32_t (*exchange_fn)(void *, int64_t, uint8_t *, size_t);
 extern int32_t mojo_transfer(const uint8_t *data, size_t len, int64_t size, void *ctx, exchange_fn exchange);
 

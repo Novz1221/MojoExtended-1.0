@@ -92,6 +92,20 @@ jobs:
             mv "$f" "out/app-debug-full-$abi.apk"
           done
 
+      - name: Verify EGL frame pacing in debug APKs
+        run: |
+          for apk in out/app-debug-full-*.apk; do
+            for lib in libglfw libSDL3 libmojocore; do
+              unzip -p "$apk" "lib/*/${lib}*.so" > "$RUNNER_TEMP/pacing.so"
+              readelf --dyn-syms --wide "$RUNNER_TEMP/pacing.so" > "$RUNNER_TEMP/pacing.symbols"
+              if [ "$lib" = libmojocore ]; then
+                grep -E 'GLOBAL +DEFAULT +[0-9]+ +mojo_pace_frame$' "$RUNNER_TEMP/pacing.symbols"
+              else
+                grep -E 'UND +mojo_pace_frame$' "$RUNNER_TEMP/pacing.symbols"
+              fi
+            done
+          done
+
       - name: Build Debug .apk (No runtime)
         run: |
           gradle :app_mojo:assembleNoruntimeDebug

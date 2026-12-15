@@ -232,7 +232,11 @@ public class Platform {
      * @param pgl Grab listener
      */
     public static void addGrabListener(PlatformGrabListener pgl) {
-        grabListeners.add(pgl);
+        if (!grabListeners.contains(pgl)) grabListeners.add(pgl);
+    }
+
+    public static void removeGrabListener(PlatformGrabListener listener) {
+        grabListeners.remove(listener);
     }
 
     /**
@@ -243,6 +247,13 @@ public class Platform {
     public static void updateSurface(Surface surface) {
         mPendingSurface = surface;
         PLATFORM.surfaceCreated(surface);
+    }
+
+    public static void destroySurface(Surface surface) {
+        // A previous GameView may finish detaching after its replacement is ready.
+        if (surface != mPendingSurface) return;
+        mPendingSurface = null;
+        if (PLATFORM != null) PLATFORM.surfaceDestroyed();
     }
 
     /**

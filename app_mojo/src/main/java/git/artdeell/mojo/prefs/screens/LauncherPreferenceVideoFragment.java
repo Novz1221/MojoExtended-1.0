@@ -68,6 +68,8 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
 
         requirePreference("alternate_surface", SwitchPreferenceCompat.class).setChecked(LauncherPreferences.PREF_USE_ALTERNATE_SURFACE);
         requirePreference("force_vsync", SwitchPreferenceCompat.class).setChecked(LauncherPreferences.PREF_FORCE_VSYNC);
+        requirePreference("rust_frame_pacing", ListPreference.class)
+                .setVisible(git.artdeell.mojo.utils.RustCore.available);
 
         // Show ANGLE switch only if AnglePlugin is available
         if(hasAngle == null) {

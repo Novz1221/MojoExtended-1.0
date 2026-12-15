@@ -98,6 +98,7 @@ if(RUST_OK)
     add_dependencies(mojocore mojocore_rust)
     # staticlib yang sama juga berisi loader (butuh glue ABI dan mojoexec), jadi ikut ditautkan
     target_link_libraries(mojocore PRIVATE mojocore_rs log dl m mojoexec)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/frame_pacing.cmake")
 
     # crate terpisah untuk AWT: JNI_OnLoad-nya tidak boleh ikut masuk ke libmojort
     set(MOJOAWT_DIR "${MOJO_ROOT}/app_mojo/src/main/rust/mojoawt")

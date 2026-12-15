@@ -1,14 +1,5 @@
 package git.artdeell.mojo.input.buttons;
 
-import static git.artdeell.mojo.input.gamepad.GamepadJoystick.DIRECTION_EAST;
-import static git.artdeell.mojo.input.gamepad.GamepadJoystick.DIRECTION_NONE;
-import static git.artdeell.mojo.input.gamepad.GamepadJoystick.DIRECTION_NORTH;
-import static git.artdeell.mojo.input.gamepad.GamepadJoystick.DIRECTION_NORTH_EAST;
-import static git.artdeell.mojo.input.gamepad.GamepadJoystick.DIRECTION_NORTH_WEST;
-import static git.artdeell.mojo.input.gamepad.GamepadJoystick.DIRECTION_SOUTH;
-import static git.artdeell.mojo.input.gamepad.GamepadJoystick.DIRECTION_SOUTH_EAST;
-import static git.artdeell.mojo.input.gamepad.GamepadJoystick.DIRECTION_SOUTH_WEST;
-import static git.artdeell.mojo.input.gamepad.GamepadJoystick.DIRECTION_WEST;
 import static git.artdeell.mojo.game.platform.Platform.PLATFORM;
 
 import android.annotation.SuppressLint;
@@ -19,7 +10,6 @@ import git.artdeell.mojo.Tools;
 import git.artdeell.mojo.input.ControlData;
 import git.artdeell.mojo.input.ControlJoystickData;
 import git.artdeell.mojo.input.ControlLayout;
-import git.artdeell.mojo.input.gamepad.GamepadJoystick;
 import git.artdeell.mojo.input.handleview.EditControlSideDialog;
 
 import git.artdeell.mojo.CallbackBridge;
@@ -28,25 +18,23 @@ import io.github.controlwear.virtual.joystick.android.JoystickView;
 
 @SuppressLint("ViewConstructor")
 public class ControlJoystick extends JoystickView implements ControlInterface {
-    public final static int DIRECTION_FORWARD_LOCK = 8;
-    // Directions keycode
-    private final int[] mDirectionForwardLock = new int[]{KeyEvent.KEYCODE_CTRL_LEFT};
-    private final int[] mDirectionForward = new int[]{KeyEvent.KEYCODE_W};
-    private final int[] mDirectionRight = new int[]{KeyEvent.KEYCODE_D};
-    private final int[] mDirectionBackward = new int[]{KeyEvent.KEYCODE_S};
-    private final int[] mDirectionLeft = new int[]{KeyEvent.KEYCODE_A};
+    private static final int W = 1, D = 2, S = 4, A = 8;
+    private static final int[] KEYS = {KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_D,
+            KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_A};
+    // Eight sectors, counterclockwise from east. Strength already includes the deadzone.
+    private static final int[] SECTORS = {D, W | D, W, W | A, A, S | A, S, S | D};
     private ControlJoystickData mControlData;
-    private int mLastDirectionInt = GamepadJoystick.DIRECTION_NONE;
-    private int mCurrentDirectionInt = GamepadJoystick.DIRECTION_NONE;
+    private int mHeldKeys;
     public ControlJoystick(ControlLayout parent, ControlJoystickData data) {
         super(parent.getContext());
         init(data, parent);
     }
 
-    private static void sendInput(int[] keys, boolean isDown) {
-        for (int key : keys) {
-            int modifiers = CallbackBridge.getCurrentMods();
-            PLATFORM.sendKeyEvent(key, isDown, modifiers);
+    private static void sendInput(int mask, boolean isDown) {
+        while (mask != 0) {
+            int key = KEYS[Integer.numberOfTrailingZeros(mask)];
+            PLATFORM.sendKeyEvent(key, isDown, CallbackBridge.getCurrentMods());
+            mask &= mask - 1;
         }
     }
 
@@ -62,18 +50,16 @@ public class ControlJoystick extends JoystickView implements ControlInterface {
         setOnMoveListener(new OnMoveListener() {
             @Override
             public void onMove(int angle, int strength) {
-                mLastDirectionInt = mCurrentDirectionInt;
-                mCurrentDirectionInt = getDirectionInt(angle, strength);
-
-                if (mLastDirectionInt != mCurrentDirectionInt) {
-                    sendDirectionalKeycode(mLastDirectionInt, false);
-                    sendDirectionalKeycode(mCurrentDirectionInt, true);
-                }
+                int next = strength == 0 ? 0 : SECTORS[((angle + 22) / 45) & 7];
+                if (next == mHeldKeys) return;
+                sendInput(mHeldKeys & ~next, false);
+                sendInput(next & ~mHeldKeys, true);
+                mHeldKeys = next;
             }
 
             @Override
             public void onForwardLock(boolean isLocked) {
-                sendInput(mDirectionForwardLock, isLocked);
+                PLATFORM.sendKeyEvent(KeyEvent.KEYCODE_CTRL_LEFT, isLocked, CallbackBridge.getCurrentMods());
             }
         });
     }
@@ -128,47 +114,6 @@ public class ControlJoystick extends JoystickView implements ControlInterface {
     @Override
     public void loadEditValues(EditControlSideDialog editControlPopup) {
         editControlPopup.loadJoystickValues(mControlData);
-    }
-
-    private int getDirectionInt(int angle, int intensity) {
-        if (intensity == 0) return DIRECTION_NONE;
-        return (int) (((angle + 22.5) / 45) % 8);
-    }
-
-    private void sendDirectionalKeycode(int direction, boolean isDown) {
-        switch (direction) {
-            case DIRECTION_NORTH:
-                sendInput(mDirectionForward, isDown);
-                break;
-            case DIRECTION_NORTH_EAST:
-                sendInput(mDirectionForward, isDown);
-                sendInput(mDirectionRight, isDown);
-                break;
-            case DIRECTION_EAST:
-                sendInput(mDirectionRight, isDown);
-                break;
-            case DIRECTION_SOUTH_EAST:
-                sendInput(mDirectionRight, isDown);
-                sendInput(mDirectionBackward, isDown);
-                break;
-            case DIRECTION_SOUTH:
-                sendInput(mDirectionBackward, isDown);
-                break;
-            case DIRECTION_SOUTH_WEST:
-                sendInput(mDirectionBackward, isDown);
-                sendInput(mDirectionLeft, isDown);
-                break;
-            case DIRECTION_WEST:
-                sendInput(mDirectionLeft, isDown);
-                break;
-            case DIRECTION_NORTH_WEST:
-                sendInput(mDirectionForward, isDown);
-                sendInput(mDirectionLeft, isDown);
-                break;
-            case DIRECTION_FORWARD_LOCK:
-                sendInput(mDirectionForwardLock, isDown);
-                break;
-        }
     }
 
 }

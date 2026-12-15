@@ -6,11 +6,11 @@ import android.view.View;
 
 public interface SurfaceProvider{
     View create(Context context, SurfaceCallback callback);
-    void updateSize();
+    void updateSize(int width, int height);
 
     interface SurfaceCallback {
         void onSurfaceAvailable(Surface surface);
         void onSurfaceResized();
-        void onSurfaceDestroyed();
+        void onSurfaceDestroyed(Surface surface);
     }
 }

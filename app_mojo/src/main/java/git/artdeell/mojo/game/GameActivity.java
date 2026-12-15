@@ -89,6 +89,9 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     public static TouchCharInput touchCharInput;
     private GameView launcherGLView;
+    private final Runnable refreshAfterResume = () -> {
+        if (launcherGLView != null && launcherGLView.isAttachedToWindow()) launcherGLView.refreshSize();
+    };
     private static WeakReference<GameCursorView> weakCursor;
     private LoggerView loggerView;
     private DrawerLayout drawerLayout;
@@ -383,6 +386,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     protected void onPause() {
+        Tools.MAIN_HANDLER.removeCallbacks(refreshAfterResume);
         ContextExecutor.clearActivity();
         mGyroControl.disable();
         // Avoid going through the JNI each time.
@@ -445,8 +449,10 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     protected void onPostResume() {
         super.onPostResume();
         if(mLoadingScreen != null && !(PLATFORM instanceof DummyBackend)) hideLoadingScreen();
-        if(launcherGLView != null)  // Useful when backing out of the app
-            Tools.MAIN_HANDLER.postDelayed(() -> launcherGLView.refreshSize(), 500);
+        if (launcherGLView != null) {
+            Tools.MAIN_HANDLER.removeCallbacks(refreshAfterResume);
+            Tools.MAIN_HANDLER.postDelayed(refreshAfterResume, 500);
+        }
     }
 
     @Override

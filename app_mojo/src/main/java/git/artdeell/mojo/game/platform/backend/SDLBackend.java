@@ -66,7 +66,9 @@ public class SDLBackend implements PlatformBackend {
 
     @Override
     public void surfaceDestroyed() {
+        if (SDLActivity.getNativeSurface() == null) return;
         SDLActivity.onNativeSurfaceDestroyed();
+        SDLActivity.setNativeSurface(null);
     }
 
     private double prevX;

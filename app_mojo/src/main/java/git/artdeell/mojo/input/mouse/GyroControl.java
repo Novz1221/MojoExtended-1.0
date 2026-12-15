@@ -14,7 +14,10 @@ import git.artdeell.mojo.game.GameView;
 import git.artdeell.mojo.game.platform.input.PlatformGrabListener;
 import git.artdeell.mojo.game.platform.Platform;
 import git.artdeell.mojo.prefs.LauncherPreferences;
+import git.artdeell.mojo.utils.RustCore;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Arrays;
 
 
@@ -36,6 +39,8 @@ public class GyroControl implements SensorEventListener, PlatformGrabListener {
     private float xFactor; // -1 or 1 depending on device orientation
     private float yFactor;
     private boolean mSwapXY;
+    private boolean nativeGyro = RustCore.available;
+    private final ByteBuffer gyroState = ByteBuffer.allocateDirect(9 * Float.BYTES).order(ByteOrder.nativeOrder());
 
     private final float[] mPreviousRotation = new float[16];
     private final float[] mCurrentRotation = new float[16];
@@ -79,6 +84,8 @@ public class GyroControl implements SensorEventListener, PlatformGrabListener {
     public void disable() {
         if(mSensor == null) return;
         mSensorManager.unregisterListener(this);
+        Platform.removeGrabListener(this);
+        mShouldHandleEvents = false;
         mCorrectionListener.disable();
         mStoredX = mStoredY = 0;
         resetDamper();
@@ -87,6 +94,25 @@ public class GyroControl implements SensorEventListener, PlatformGrabListener {
     @Override
     public void onSensorChanged(SensorEvent sensorEvent) {
         if (!mShouldHandleEvents) return;
+        if (nativeGyro) {
+            float[] v = sensorEvent.values;
+            float w = v.length >= 4 ? v[3] : (float) Math.sqrt(Math.max(0f,
+                    1f - v[0]*v[0] - v[1]*v[1] - v[2]*v[2]));
+            try {
+                int result = RustCore.gyroStep(gyroState, v[0], v[1], v[2], w,
+                        LauncherPreferences.PREF_GYRO_SENSITIVITY, LauncherPreferences.PREF_GYRO_SMOOTHING,
+                        mWarmup > 0);
+                if (result >= 0) {
+                    if (mWarmup > 0) mWarmup--;
+                    if (result > 0) move(gyroState.getFloat(28), gyroState.getFloat(32));
+                    return;
+                }
+            } catch (UnsatisfiedLinkError olderLibrary) {
+                // Use Android sensor math with a fresh baseline.
+            }
+            nativeGyro = false;
+            mWarmup = ROTATION_VECTOR_WARMUP_PERIOD;
+        }
         // Copy the old array content
         System.arraycopy(mCurrentRotation, 0, mPreviousRotation, 0, 16);
         SensorManager.getRotationMatrixFromVector(mCurrentRotation, sensorEvent.values);
@@ -101,36 +127,20 @@ public class GyroControl implements SensorEventListener, PlatformGrabListener {
         mStoredX += xAverage * LauncherPreferences.PREF_GYRO_SENSITIVITY;
         mStoredY += yAverage * LauncherPreferences.PREF_GYRO_SENSITIVITY;
 
-        boolean updatePosition = false;
         float absX = Math.abs(mStoredX);
         float absY = Math.abs(mStoredY);
+        boolean both = absX + absY > MULTI_AXIS_LOW_PASS_THRESHOLD;
+        float dx = both || absX > SINGLE_AXIS_LOW_PASS_THRESHOLD ? mStoredX : 0;
+        float dy = both || absY > SINGLE_AXIS_LOW_PASS_THRESHOLD ? mStoredY : 0;
+        mStoredX -= dx;
+        mStoredY -= dy;
+        if (dx != 0 || dy != 0) move(dx, dy);
+    }
 
-        int width = GameView.getWindowWidth();
-        int height = GameView.getWindowHeight();
-
-        if(absX + absY > MULTI_AXIS_LOW_PASS_THRESHOLD) {
-            Platform.cursorX -= ((mSwapXY ? mStoredY : mStoredX) * xFactor) * width;
-            Platform.cursorY += ((mSwapXY ? mStoredX : mStoredY) * yFactor) * height;
-            mStoredX = 0;
-            mStoredY = 0;
-            updatePosition = true;
-        } else {
-            if(Math.abs(mStoredX) > SINGLE_AXIS_LOW_PASS_THRESHOLD){
-                Platform.cursorX -= ((mSwapXY ? mStoredY : mStoredX) * xFactor) * width;
-                mStoredX = 0;
-                updatePosition = true;
-            }
-
-            if(Math.abs(mStoredY) > SINGLE_AXIS_LOW_PASS_THRESHOLD) {
-                Platform.cursorY += ((mSwapXY ? mStoredX : mStoredY) * yFactor) * height;
-                mStoredY = 0;
-                updatePosition = true;
-            }
-        }
-
-        if(updatePosition){
-            Platform.sendCursorPosition();
-        }
+    private void move(float x, float y) {
+        Platform.cursorX -= (mSwapXY ? y : x) * xFactor * GameView.getWindowWidth();
+        Platform.cursorY += (mSwapXY ? x : y) * yFactor * GameView.getWindowHeight();
+        Platform.sendCursorPosition();
     }
 
     /** Update the axis mapping in accordance to activity rotation, used for initial rotation */
@@ -169,6 +179,8 @@ public class GyroControl implements SensorEventListener, PlatformGrabListener {
 
     @Override
     public void onGrabState(boolean isGrabbing) {
+        mStoredX = mStoredY = 0;
+        resetDamper();
         mWarmup = ROTATION_VECTOR_WARMUP_PERIOD;
         mShouldHandleEvents = isGrabbing;
     }
@@ -235,7 +247,7 @@ public class GyroControl implements SensorEventListener, PlatformGrabListener {
                     }else if(45 < i && i < 135) {
                         xFactor = 1;
                         yFactor = -1;
-                    }
+                    } else return;
                     break;
 
                 case Surface.ROTATION_0:
@@ -247,7 +259,7 @@ public class GyroControl implements SensorEventListener, PlatformGrabListener {
                     }else if(135 < i && i < 225) {
                         xFactor = -1;
                         yFactor = -1;
-                    }
+                    } else return;
                     break;
             }
 

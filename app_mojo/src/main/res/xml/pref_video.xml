@@ -50,6 +50,13 @@
             android:summary="@string/preference_force_vsync_description"
             android:title="@string/preference_force_vsync_title"
             />
+        <androidx.preference.ListPreference
+            android:key="rust_frame_pacing"
+            android:title="@string/rust_pacing_title"
+            android:defaultValue="0"
+            android:entries="@array/rust_pacing_labels"
+            android:entryValues="@array/rust_pacing_values"
+            app2:useSimpleSummaryProvider="true" />
         <androidx.preference.SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="use_angle"

@@ -23,8 +23,24 @@ public final class RustCore {
 
     private RustCore() {}
 
+    private static native void setPacing(int fps, float refreshRate);
+
+    public static boolean configurePacing(int fps, float refreshRate) {
+        if (!available) return false;
+        try {
+            setPacing(fps, refreshRate);
+            return true;
+        } catch (UnsatisfiedLinkError olderLibrary) {
+            return false;
+        }
+    }
+
     private static native byte[] catalog(int op, byte[] data);
     private static native float[] motion(int kind, float factor);
+    public static native boolean touchBatch(java.nio.ByteBuffer bounds, int count,
+                                            java.nio.ByteBuffer points, int fingers);
+    public static native int gyroStep(java.nio.ByteBuffer state, float x, float y, float z, float w,
+                                      float sensitivity, boolean smooth, boolean warmup);
     private static native int transfer(byte[] paths, long size, Object transport);
 
     public static int download(File part, File target, long size, String sha, Object transport) {
@@ -54,6 +70,13 @@ public final class RustCore {
 
     public static String[] listMods(File dir) {
         return records(0, dir.getAbsolutePath());
+    }
+
+    public static Boolean hasMod(File dir, String base) {
+        if (!available) return null;
+        byte[] result = query(3, dir.getAbsolutePath() + '\0' + base);
+        if (result == null || result.length != 1) return null;
+        return result[0] != 0;
     }
 
     public static boolean toggleMod(File file) throws java.io.IOException {

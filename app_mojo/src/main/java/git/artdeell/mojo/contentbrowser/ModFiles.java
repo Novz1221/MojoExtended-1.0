@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import git.artdeell.mojo.utils.RustCore;
 
 /** Bantuan untuk memeriksa apakah sebuah mod sudah ada di folder mods (dipakai launcher dan panel Download di game). */
 public final class ModFiles {
@@ -22,9 +23,11 @@ public final class ModFiles {
     /** Sudah ada file yang sama, atau mod yang sama dengan versi lain, di folder mods? */
     public static boolean alreadyInstalled(File dir, String fileName) {
         if (new File(dir, fileName).exists()) return true;
+        String base = baseName(fileName);
+        Boolean installed = RustCore.hasMod(dir, base);
+        if (installed != null) return installed;
         File[] existing = dir.listFiles();
         if (existing == null) return false;
-        String base = baseName(fileName);
         for (File f : existing) {
             String name = f.getName();
             if (name.endsWith(".jar") && baseName(name).equals(base)) return true;

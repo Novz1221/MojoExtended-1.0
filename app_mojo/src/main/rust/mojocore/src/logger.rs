@@ -33,13 +33,15 @@ unsafe fn listener_ref(env: Env) -> jobject {
     new_local_ref(env, LISTENER.load(Ordering::Acquire))
 }
 
-unsafe fn publish(env: Env, bytes: &[u8]) {
+unsafe fn publish(env: Env, bytes: &[u8], chars: &mut Vec<u16>) {
     record_buffer(bytes);
     let listener = listener_ref(env);
     if listener.is_null() { return; }
     let text = bytes.strip_suffix(b"\n").unwrap_or(bytes);
-    let chars: Vec<u16> = String::from_utf8_lossy(text).encode_utf16().collect();
-    let js = new_string_utf16(env, &chars);
+    chars.clear();
+    chars.extend(String::from_utf8_lossy(text).encode_utf16());
+    let js = new_string_utf16(env, chars);
+    if chars.capacity() > 16384 { *chars = Vec::new(); }
     if !js.is_null() {
         call_void_method_1(env, listener, ON_EVENT.load(Ordering::Acquire), js);
         delete_local_ref(env, js);
@@ -53,7 +55,7 @@ fn pump(mut input: impl Read, mut emit: impl FnMut(&[u8])) -> io::Result<()> {
     const LIMIT: usize = 64 * 1024;
     let mut buf = [0u8; 16384];
     let mut line = Vec::new();
-    let mut batch = Vec::with_capacity(buf.len());
+    let mut batch = Vec::new();
     let mut skipping = false;
     loop {
         let n = match input.read(&mut buf) {
@@ -65,6 +67,10 @@ fn pump(mut input: impl Read, mut emit: impl FnMut(&[u8])) -> io::Result<()> {
             return Ok(());
         }
         for part in buf[..n].split_inclusive(|&b| b == b'\n') {
+            if !skipping && line.is_empty() && part.ends_with(b"\n") {
+                if !contains(part, b"Session ID is") { batch.extend_from_slice(part); }
+                continue;
+            }
             if line.len() + part.len() > LIMIT {
                 line.clear();
                 skipping = true;
@@ -81,7 +87,9 @@ fn pump(mut input: impl Read, mut emit: impl FnMut(&[u8])) -> io::Result<()> {
         if !batch.is_empty() {
             emit(&batch);
             batch.clear();
+            if batch.capacity() > 2 * buf.len() { batch = Vec::new(); }
         }
+        if line.is_empty() && line.capacity() > buf.len() { line = Vec::new(); }
     }
 }
 
@@ -89,7 +97,8 @@ fn capture(env: Env) -> io::Result<()> {
     let mut child = Command::new("/system/bin/logcat")
         .args(["-T", "1", "-v", "brief", "-s", "jrelog", "LIBGL", "NativeInput"])
         .stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
-    let result = pump(child.stdout.take().unwrap(), |bytes| unsafe { publish(env, bytes) });
+    let mut chars = Vec::new();
+    let result = pump(child.stdout.take().unwrap(), |bytes| unsafe { publish(env, bytes, &mut chars) });
     if result.is_err() { let _ = child.kill(); }
     let status = child.wait()?;
     result?;
@@ -109,7 +118,8 @@ fn logger_thread(vm: usize, read_fd: i32) {
             return;
         }
         let f = File::from_raw_fd(read_fd);
-        let _ = pump(f, |bytes| publish(env, bytes));
+        let mut chars = Vec::new();
+        let _ = pump(f, |bytes| publish(env, bytes, &mut chars));
         vm_detach(vm);
     }
 }
@@ -159,10 +169,15 @@ pub unsafe extern "C" fn Java_git_artdeell_mojo_Logger_appendToLog(env: Env, _c:
     if p.is_null() {
         return;
     }
-    let mut v = std::ffi::CStr::from_ptr(p).to_bytes().to_vec();
+    let bytes = std::ffi::CStr::from_ptr(p).to_bytes();
+    if contains(bytes, b"Session ID is") {
+        release_string_utf_chars(env, text, p);
+        return;
+    }
+    let mut v = Vec::with_capacity(bytes.len() + 1);
+    v.extend_from_slice(bytes);
     release_string_utf_chars(env, text, p);
     v.push(b'\n');
-    if contains(&v, b"Session ID is") { return; }
     record_buffer(&v);
     let listener = listener_ref(env);
     if !listener.is_null() {
@@ -193,6 +208,17 @@ mod tests {
             pump((&text[..i]).chain(&text[i..]), |b| output.extend_from_slice(b)).unwrap();
             assert_eq!(output, "first\n🎵\nlast".as_bytes());
         }
+    }
+
+    #[test]
+    fn keep_partial_record_after_large_batch() {
+        let mut input = vec![b'a'; 20000];
+        input.push(b'\n');
+        input.extend_from_slice(&vec![b'b'; 20000]);
+        input.push(b'\n');
+        let mut output = Vec::new();
+        pump(input.as_slice(), |b| output.extend_from_slice(b)).unwrap();
+        assert_eq!(output, input);
     }
 
     #[test]

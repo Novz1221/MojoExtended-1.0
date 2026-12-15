@@ -1,0 +1,4 @@
+<resources>
+    <string name="rust_pacing_title">Rust Frame Pacing (EGL, VSync mati)</string>
+    <string name="rust_pacing_off">Nonaktif</string>
+</resources>

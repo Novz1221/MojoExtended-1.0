@@ -1,0 +1,20 @@
+<resources>
+    <string name="rust_pacing_title">Rust Frame Pacing (EGL, VSync off)</string>
+    <string name="rust_pacing_off">Off</string>
+    <string-array name="rust_pacing_labels" translatable="false">
+        <item>@string/rust_pacing_off</item>
+        <item>30 FPS</item>
+        <item>45 FPS</item>
+        <item>60 FPS</item>
+        <item>90 FPS</item>
+        <item>120 FPS</item>
+    </string-array>
+    <string-array name="rust_pacing_values" translatable="false">
+        <item>0</item>
+        <item>30</item>
+        <item>45</item>
+        <item>60</item>
+        <item>90</item>
+        <item>120</item>
+    </string-array>
+</resources>

@@ -14,6 +14,8 @@ import android.os.Build;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.view.Display;
+import android.hardware.display.DisplayManager;
+import git.artdeell.mojo.utils.RustCore;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -251,6 +253,24 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         return (event.getFlags() & KeyEvent.FLAG_FALLBACK) == KeyEvent.FLAG_FALLBACK;
     }
 
+    private int appliedWidth, appliedHeight;
+    private final DisplayManager.DisplayListener displayListener = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) {}
+        @Override public void onDisplayRemoved(int id) {}
+        @Override public void onDisplayChanged(int id) {
+            Display display = getDisplay();
+            if (display != null && display.getDisplayId() == id && display.getRefreshRate() != appliedRate)
+                refreshSize();
+        }
+    };
+    private DisplayManager pacingDisplayManager;
+    private float appliedRate;
+    private boolean refreshPending;
+    private final Runnable deferredRefresh = () -> {
+        refreshPending = false;
+        refreshSize();
+    };
+
     /** Called when the size need to be set at any point during the surface lifecycle **/
     public void refreshSize(){
         refreshSize(false);
@@ -259,7 +279,7 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
     /** Same as refreshSize, but allows you to force an immediate size update **/
     public void refreshSize(boolean immediate) {
         if(isInLayout() && !immediate) {
-            post(this::refreshSize);
+            if (!refreshPending) refreshPending = post(deferredRefresh);
             return;
         }
         // Use the width and height of the View instead of display dimensions to avoid
@@ -286,8 +306,15 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         Display current = mSurface.getDisplay();
         // Default to 60Hz update rate if we can't fetch Display object
         windowRate = current != null ? current.getRefreshRate() : 60f;
-        MojoExec.setDisplayParams(windowWidth, windowHeight, windowRate);
-        mSurfaceProvider.updateSize();
+        boolean resize = immediate || appliedWidth != newWidth || appliedHeight != newHeight;
+        if (!resize && appliedRate == windowRate) return;
+        appliedWidth = newWidth;
+        appliedHeight = newHeight;
+        appliedRate = windowRate;
+        RustCore.configurePacing(LauncherPreferences.PREF_PACING_FPS, appliedRate);
+        MojoExec.setDisplayParams(newWidth, newHeight, appliedRate);
+        if (resize) mSurfaceProvider.updateSize(newWidth, newHeight);
+        else onSurfaceResized(); // SDL also needs refresh-rate-only changes.
     }
 
     private void realStart(){
@@ -336,8 +363,16 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
 
     @Override
     public void onSurfaceAvailable(Surface surface) {
+        appliedWidth = appliedHeight = 0;
+        if (LauncherPreferences.PREF_PACING_FPS > 0 && pacingDisplayManager == null) {
+            pacingDisplayManager = getContext().getSystemService(DisplayManager.class);
+            if (pacingDisplayManager != null) pacingDisplayManager.registerDisplayListener(displayListener, null);
+        }
         Platform.updateSurface(surface);
-        if(mRefreshOnly) return;
+        if (mRefreshOnly) {
+            refreshSize();
+            return;
+        }
         realStart();
         mRefreshOnly = true;
     }
@@ -349,9 +384,14 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
     }
 
     @Override
-    public void onSurfaceDestroyed() {
-        if(PLATFORM != null)
-            PLATFORM.surfaceDestroyed();
+    public void onSurfaceDestroyed(Surface surface) {
+        if (pacingDisplayManager != null) {
+            pacingDisplayManager.unregisterDisplayListener(displayListener);
+            pacingDisplayManager = null;
+        }
+        removeCallbacks(deferredRefresh);
+        refreshPending = false;
+        Platform.destroySurface(surface);
     }
 
     /** A small interface called when the listener is ready for the first time */

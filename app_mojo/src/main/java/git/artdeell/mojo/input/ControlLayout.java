@@ -43,7 +43,6 @@ import git.artdeell.mojo.prefs.LauncherPreferences;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 
 public class ControlLayout extends FrameLayout {
@@ -100,15 +99,13 @@ public class ControlLayout extends FrameLayout {
 			addView(mActionRow);
 		}
 
+		touchEngine.cancel(null);
 		removeAllButtons();
+		touchEngine.rebuild(java.util.Collections.emptyList());
 		if(mLayout != null) {
 			mLayout.mControlDataList = null;
 			mLayout = null;
 		}
-
-		System.gc();
-		mapTable.clear();
-
 		// Cleanup buttons only when input layout is null
 		if (controlLayout == null) return;
 
@@ -234,10 +231,6 @@ public class ControlLayout extends FrameLayout {
 		for(ControlInterface button : getButtonChildren()){
 			removeView(button.getControlView());
 		}
-
-		System.gc();
-		//i wanna be sure that all the removed Views will be removed after a reload
-		//because if frames will slowly go down after many control changes it will be warm and bad
 	}
 
 	public void saveLayout(String path) throws Exception {
@@ -262,17 +255,21 @@ public class ControlLayout extends FrameLayout {
 		if (mModifiable) return; // Not using on custom controls activity
 
 		mControlVisible = isVisible;
+		boolean grabbing = Platform.isGrabbing();
 		for(ControlInterface button : getButtonChildren()){
-            // Avoid going through the JNI each time.
-            button.setVisible(((button.getProperties().displayInGame && Platform.isGrabbing()) || (button.getProperties().displayInMenu && !Platform.isGrabbing())) && isVisible);
+			button.setVisible(isVisible && (grabbing ? button.getProperties().displayInGame : button.getProperties().displayInMenu));
 		}
+		if (!mModifiable) touchEngine.rebuild(getButtonChildren());
 	}
 
 	public void setModifiable(boolean isModifiable) {
 		if(!isModifiable && mModifiable){
 			removeEditWindow();
 		}
+		if (isModifiable) touchEngine.cancel(null);
 		mModifiable = isModifiable;
+		mButtons = null;
+		requestLayout();
 		updateButtonOpacity();
 	}
 
@@ -302,8 +299,15 @@ public class ControlLayout extends FrameLayout {
 	}
 
     @Override
+    public void onViewAdded(View child) {
+        super.onViewAdded(child);
+        if (child instanceof ControlInterface) mButtons = null;
+    }
+
+    @Override
     public void onViewRemoved(View child) {
         super.onViewRemoved(child);
+        if (child instanceof ControlInterface) mButtons = null;
         if(child instanceof ControlInterface && mControlDialog != null){
 			mControlDialog.disappearColor();
             mControlDialog.disappear(false);
@@ -348,58 +352,17 @@ public class ControlLayout extends FrameLayout {
 	}
 
 
-	final HashMap<View, ControlInterface> mapTable = new HashMap<>();
+	private final TouchEngine touchEngine = new TouchEngine();
 
-	private static boolean eventInViewBounds(MotionEvent event, View view) {
-		float x = event.getX();
-		float y = event.getY();
-		return x > view.getLeft() && x < view.getRight() && y > view.getTop() && y < view.getBottom();
+	@Override
+	protected void onDetachedFromWindow() {
+		touchEngine.cancel(null);
+		super.onDetachedFromWindow();
 	}
 
 	//While this is called onTouch, this should only be called from a ControlButton.
 	public void onTouch(View v, MotionEvent ev) {
-		int action = ev.getActionMasked();
-		ControlInterface lastControlButton = mapTable.get(v);
-
-		// Map location to screen coordinates
-		ev.offsetLocation(v.getX(), v.getY());
-
-
-		//Check if the action is cancelling, reset the lastControl button associated to the view
-		if (action == MotionEvent.ACTION_UP
-				|| action == MotionEvent.ACTION_CANCEL
-				|| action == MotionEvent.ACTION_POINTER_UP) {
-			if (lastControlButton != null) lastControlButton.handleReleased();
-			mapTable.put(v, null);
-			return;
-		}
-
-		if (action != MotionEvent.ACTION_MOVE && action != MotionEvent.ACTION_DOWN) return;
-
-		//Optimization pass to avoid looking at all children again
-		if (lastControlButton != null) {
-			if (eventInViewBounds(ev, lastControlButton.getControlView())) {
-				return;
-			}
-		}
-
-		//Release last keys
-		if (lastControlButton != null) lastControlButton.handleReleased();
-		mapTable.remove(v);
-
-		// Update the state of all swipeable buttons
-		for (ControlInterface button : getButtonChildren()) {
-			if (!button.getProperties().isSwipeable) continue;
-			if (eventInViewBounds(ev, button.getControlView())) {
-				//Press the new key
-				if (!button.equals(lastControlButton)) {
-					button.handlePressed();
-					mapTable.put(v, button);
-					return;
-				}
-
-			}
-		}
+		touchEngine.dispatch(v, ev);
 	}
 
     @RequiresApi(30)
@@ -695,6 +658,7 @@ public class ControlLayout extends FrameLayout {
 				interfaceView.layout(l, t, r, b);
 			}
 		}
+		if (!mModifiable) touchEngine.rebuild(getButtonChildren());
 	}
 
 	public boolean areControlVisible(){
