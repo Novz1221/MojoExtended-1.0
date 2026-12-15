@@ -55,6 +55,7 @@ import git.artdeell.mojo.instances.Instance;
 import git.artdeell.mojo.utils.lifecycle.ContextExecutor;
 import git.artdeell.mojo.utils.lifecycle.ContextExecutorTask;
 import git.artdeell.mojo.utils.HashUtils;
+import git.artdeell.mojo.utils.RustCore;
 import git.artdeell.mojo.utils.maven.MavenName;
 import git.artdeell.mojo.utils.maven.MavenNameAdapter;
 import git.artdeell.mojo.utils.memory.MemoryHoleFinder;
@@ -563,6 +564,14 @@ public final class Tools {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static JVersionList.Version getVersionInfo(String versionName, boolean skipInheriting) {
+        // Tahap 2: Rust yang membaca file versi dan melakukan merge inheritsFrom.
+        try {
+            String canonical = RustCore.versionFile(
+                    DIR_HOME_VERSION + "/" + versionName + "/" + versionName + ".json", skipInheriting);
+            if (canonical != null) return GLOBAL_GSON.fromJson(canonical, JVersionList.Version.class);
+        } catch (Exception ignored) {
+            // Rust tidak tersedia / format tidak dikenal: pakai jalur lama di bawah.
+        }
         try {
             JVersionList.Version customVer = GLOBAL_GSON.fromJson(read(DIR_HOME_VERSION + "/" + versionName + "/" + versionName + ".json"), JVersionList.Version.class);
             if (skipInheriting || customVer.inheritsFrom == null || customVer.inheritsFrom.equals(customVer.id)) {

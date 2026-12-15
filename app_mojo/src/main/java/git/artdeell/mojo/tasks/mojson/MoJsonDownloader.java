@@ -279,6 +279,18 @@ public class MoJsonDownloader extends Downloader {
         return targetFile;
     }
 
+    private JVersionList.Version parseVersionFile(File file) throws PresentableException {
+        String canonical = RustCore.versionFile(file.getAbsolutePath(), true);
+        if (canonical != null) {
+            try {
+                return Tools.GLOBAL_GSON.fromJson(canonical, JVersionList.Version.class);
+            } catch (Exception ignored) {
+                // fallback ke Gson langsung di bawah
+            }
+        }
+        return checkedParseJson(file, JVersionList.Version.class);
+    }
+
     private static String assetVerifyMode() {
         if(!LauncherPreferences.PREF_VERIFY_FILES) return "exists";
         return LauncherPreferences.PREF_RAPID_START ? "size" : "sha1";
@@ -315,7 +327,7 @@ public class MoJsonDownloader extends Downloader {
         else versionJsonFile = createGameJsonPath(versionName);
 
         if(!versionJsonFile.canRead()) metadataAccessException();
-        verInfo = checkedParseJson(versionJsonFile, JVersionList.Version.class);
+        verInfo = parseVersionFile(versionJsonFile);
 
         try {
             if (assetManager != null)

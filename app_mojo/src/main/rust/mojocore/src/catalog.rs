@@ -171,6 +171,72 @@ fn version_list_query(input: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// op 9: parse file versi individual + gabung inheritsFrom di Rust.
+/// Hasilnya JSON kanonik yang masih di-bind Gson di Java (tahap 2).
+fn version_file_query(input: &str) -> Option<String> {
+    use serde_json::Value;
+    let mut f = input.split('\0');
+    let path = Path::new(f.next()?);
+    let skip = f.next()? == "1";
+    let custom: Value = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+    if skip {
+        return serde_json::to_string(&custom).ok();
+    }
+    let inherits = custom.get("inheritsFrom").and_then(Value::as_str);
+    let own_id = custom.get("id").and_then(Value::as_str).unwrap_or("");
+    let Some(inherits) = inherits else { return serde_json::to_string(&custom).ok() };
+    if inherits == own_id {
+        return serde_json::to_string(&custom).ok();
+    }
+    let parent_path = path.parent()?.join(inherits).join(format!("{inherits}.json"));
+    let mut parent: Value = serde_json::from_slice(&fs::read(parent_path).ok()?).ok()?;
+
+    for key in [
+        "assetIndex", "assets", "id", "mainClass", "minecraftArguments",
+        "releaseTime", "time", "type", "environment", "disableRendererChecks",
+    ] {
+        if let Some(value) = custom.get(key) {
+            parent.as_object_mut()?.insert(key.to_string(), value.clone());
+        }
+    }
+
+    if let (Some(parent_args), Some(custom_game)) = (
+        parent.get_mut("arguments").and_then(Value::as_object_mut),
+        custom.get("arguments").and_then(|a| a.get("game")).and_then(Value::as_array),
+    ) {
+        if let Some(game) = parent_args.get_mut("game").and_then(Value::as_array_mut) {
+            let mut i = 0;
+            while i < custom_game.len() {
+                let arg = &custom_game[i];
+                if let Some(text) = arg.as_str() {
+                    if text.starts_with("--") && game.iter().any(|p| p.as_str() == Some(text)) {
+                        // Flag duplikat beserta nilai berikutnya dilewati, sama seperti Tools.java.
+                        let skip_value = custom_game
+                            .get(i + 1)
+                            .and_then(Value::as_str)
+                            .is_some_and(|next| !next.starts_with("--"));
+                        i += if skip_value { 2 } else { 1 };
+                        continue;
+                    }
+                    game.push(arg.clone());
+                } else if !game.contains(arg) {
+                    game.push(arg.clone());
+                }
+                i += 1;
+            }
+        }
+    }
+
+    if let Some(java) = parent.get_mut("javaVersion").and_then(Value::as_object_mut) {
+        let major = java.get("majorVersion").and_then(Value::as_i64).unwrap_or(0);
+        if major == 0 {
+            let version = java.get("version").and_then(Value::as_i64).unwrap_or(0);
+            java.insert("majorVersion".into(), Value::from(version));
+        }
+    }
+    serde_json::to_string(&parent).ok()
+}
+
 fn push_fields(fields: &[&str]) -> Vec<u8> {
     let mut out = Vec::new();
     for field in fields {
@@ -335,6 +401,7 @@ pub unsafe extern "C" fn mojo_catalog(
         6 => content_query(s),
         7 => asset_index_query(s),
         8 => version_list_query(s),
+        9 => version_file_query(s).map(String::into_bytes),
         _ => None,
     });
     let Some(bytes) = result else {
@@ -413,5 +480,32 @@ mod tests {
         assert_eq!(fields[2], "1.21");
         assert_eq!(fields[8], "123");
         assert_eq!(fields[9], "END");
+    }
+
+    #[test]
+    fn version_file_merges_inheritance() {
+        let dir = std::env::temp_dir().join(format!("version-{}", std::process::id()));
+        let base = dir.join("base");
+        fs::create_dir_all(&base).unwrap();
+        fs::write(
+            base.join("base.json"),
+            r#"{"id":"base","mainClass":"Base","javaVersion":{"version":17,"majorVersion":0},"arguments":{"game":["--a","1"]}}"#,
+        ).unwrap();
+        let custom = dir.join("custom.json");
+        fs::write(
+            &custom,
+            r#"{"id":"custom","inheritsFrom":"base","mainClass":"Custom","arguments":{"game":["--a","2","--b"]}}"#,
+        ).unwrap();
+        let out = version_file_query(&format!("{}\0{}", custom.display(), 0)).unwrap();
+        let merged: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(merged["mainClass"], "Custom");
+        assert_eq!(merged["id"], "custom");
+        assert_eq!(merged["javaVersion"]["majorVersion"], 17);
+        let game = merged["arguments"]["game"].as_array().unwrap();
+        assert_eq!(game.len(), 3);
+        assert_eq!(game[0], "--a");
+        assert_eq!(game[1], "1");
+        assert_eq!(game[2], "--b");
+        fs::remove_dir_all(dir).unwrap();
     }
 }

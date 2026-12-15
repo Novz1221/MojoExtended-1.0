@@ -150,6 +150,12 @@ public final class RustCore {
         return records(8, json);
     }
 
+    /** Versi individual + inheritsFrom sudah digabung Rust; hasilnya JSON kanonik. */
+    public static String versionFile(String path, boolean skipInheriting) {
+        byte[] data = query(9, path + '\0' + (skipInheriting ? '1' : '0'));
+        return data == null ? null : new String(data, StandardCharsets.UTF_8);
+    }
+
     static float[] motionSamples(int kind, float factor) {
         if (!available) return null;
         try {
