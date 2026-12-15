@@ -145,6 +145,11 @@ public final class RustCore {
         return records(6, kind + "\0" + file.getAbsolutePath() + '\0' + name);
     }
 
+    /** `release\0snapshot\0(id\0type\0time\0releaseTime\0sha1\0url\0size\0)*END`. */
+    public static String[] versionList(String json) {
+        return records(8, json);
+    }
+
     static float[] motionSamples(int kind, float factor) {
         if (!available) return null;
         try {

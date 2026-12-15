@@ -148,6 +148,29 @@ fn assets(input: &str) -> Option<Vec<u8>> {
     Some(result)
 }
 
+/// op 8: daftar versi Minecraft. `release\0snapshot\0` lalu 7 field per versi
+/// (id, type, time, releaseTime, sha1, url, size), diakhiri penanda `END`.
+fn version_list_query(input: &str) -> Option<Vec<u8>> {
+    let json: serde_json::Value = serde_json::from_str(input).ok()?;
+    let latest = json.get("latest")?;
+    let release = latest.get("release")?.as_str()?;
+    let snapshot = latest.get("snapshot")?.as_str()?;
+    let mut out = push_fields(&[release, snapshot]);
+    for version in json.get("versions")?.as_array()? {
+        let get = |key: &str| version.get(key).and_then(serde_json::Value::as_str).unwrap_or("");
+        let size = version.get("size").map(|v| match v {
+            serde_json::Value::String(s) => s.clone(),
+            other => other.to_string(),
+        }).unwrap_or_else(|| "0".to_string());
+        for field in [get("id"), get("type"), get("time"), get("releaseTime"), get("sha1"), get("url"), size.as_str()] {
+            out.extend_from_slice(field.as_bytes());
+            out.push(0);
+        }
+    }
+    out.extend_from_slice(b"END\0");
+    Some(out)
+}
+
 fn push_fields(fields: &[&str]) -> Vec<u8> {
     let mut out = Vec::new();
     for field in fields {
@@ -311,6 +334,7 @@ pub unsafe extern "C" fn mojo_catalog(
         5 => maven_query(s),
         6 => content_query(s),
         7 => asset_index_query(s),
+        8 => version_list_query(s),
         _ => None,
     });
     let Some(bytes) = result else {
@@ -375,5 +399,19 @@ mod tests {
         );
         assert!(assets(&input(0, "sha1").replace("one", "../one")).is_none());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn version_list_fields() {
+        let json = r#"{"latest":{"release":"1.21","snapshot":"25w01a"},"versions":[
+            {"id":"1.21","type":"release","time":"2024-06-13","releaseTime":"2024-06-13","sha1":"abc","url":"https://x/1.21.json","size":123}
+        ]}"#;
+        let out = version_list_query(json).unwrap();
+        let fields: Vec<&str> = std::str::from_utf8(&out).unwrap().split('\0').collect();
+        assert_eq!(fields[0], "1.21");
+        assert_eq!(fields[1], "25w01a");
+        assert_eq!(fields[2], "1.21");
+        assert_eq!(fields[8], "123");
+        assert_eq!(fields[9], "END");
     }
 }
