@@ -5,6 +5,7 @@ import android.view.MotionEvent;
 
 
 import git.artdeell.mojo.utils.MathUtils;
+import git.artdeell.mojo.utils.RustCore;
 
 public class GamepadJoystick {
 
@@ -26,6 +27,7 @@ public class GamepadJoystick {
     private final int mVerticalAxis;
     private float mVerticalAxisValue = 0;
     private float mHorizontalAxisValue = 0;
+    private final float[] mNativeValues = new float[3];
 
     public GamepadJoystick(int horizontalAxis, int verticalAxis, InputDevice device){
         mHorizontalAxis = horizontalAxis;
@@ -33,8 +35,15 @@ public class GamepadJoystick {
         this.mInputDevice = device;
     }
 
+    private float[] nativeValues() {
+        return RustCore.joystick(mHorizontalAxisValue, mVerticalAxisValue, mNativeValues)
+                ? mNativeValues : null;
+    }
+
     public double getAngleRadian(){
         //From -PI to PI
+        float[] native = nativeValues();
+        if (native != null) return native[0];
         // TODO misuse of the deadzone here !
         return -Math.atan2(getVerticalAxis(), getHorizontalAxis());
     }
@@ -49,6 +58,8 @@ public class GamepadJoystick {
     }
 
     public double getMagnitude(){
+        float[] native = nativeValues();
+        if (native != null) return native[1];
         float x = Math.abs(mHorizontalAxisValue);
         float y = Math.abs(mVerticalAxisValue);
 
@@ -70,6 +81,8 @@ public class GamepadJoystick {
 
 
     public int getHeightDirection(){
+        float[] native = nativeValues();
+        if (native != null) return native[1] == 0 ? DIRECTION_NONE : (int) native[2];
         if(getMagnitude() == 0) return DIRECTION_NONE;
         return ((int) ((getAngleDegree()+22.5)/45)) % 8;
     }

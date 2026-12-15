@@ -148,6 +148,30 @@ fn assets(input: &str) -> Option<Vec<u8>> {
     Some(result)
 }
 
+/// op 12: tanggal rilis `yyyy-MM-dd` (atau awalan ISO) → `year\0month\0day\0END`.
+fn date_parts(input: &str) -> Option<Vec<u8>> {
+    let date = input.split('T').next()?;
+    let bytes = date.as_bytes();
+    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+        return None;
+    }
+    let digits = [0usize, 1, 2, 3, 5, 6, 8, 9];
+    if digits.iter().any(|&i| !bytes[i].is_ascii_digit()) {
+        return None;
+    }
+    let year = &date[..4];
+    let month = &date[5..7];
+    let day = &date[8..10];
+    let month_value: u32 = month.parse().ok()?;
+    let day_value: u32 = day.parse().ok()?;
+    if !(1..=12).contains(&month_value) || !(1..=31).contains(&day_value) {
+        return None;
+    }
+    let mut out = push_fields(&[year, month, day]);
+    out.extend_from_slice(b"END\0");
+    Some(out)
+}
+
 /// op 8: daftar versi Minecraft. `release\0snapshot\0` lalu 7 field per versi
 /// (id, type, time, releaseTime, sha1, url, size), diakhiri penanda `END`.
 fn version_list_query(input: &str) -> Option<Vec<u8>> {
@@ -405,6 +429,7 @@ pub unsafe extern "C" fn mojo_catalog(
         9 => version_file_query(s),
         10 => crate::version::object(s),
         11 => crate::version::file_properties(s),
+        12 => date_parts(s),
         _ => None,
     });
     let Some(bytes) = result else {
@@ -510,5 +535,16 @@ mod tests {
         assert_eq!(fields[32], "1");
         assert_eq!(fields[34], "--b");
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn release_date_parts() {
+        let out = date_parts("2024-06-13T12:00:00Z").unwrap();
+        let fields: Vec<&str> = std::str::from_utf8(&out).unwrap().split('\0').collect();
+        assert_eq!(fields[0], "2024");
+        assert_eq!(fields[1], "06");
+        assert_eq!(fields[2], "13");
+        assert_eq!(fields[3], "END");
+        assert!(date_parts("13/06/2024").is_none());
     }
 }

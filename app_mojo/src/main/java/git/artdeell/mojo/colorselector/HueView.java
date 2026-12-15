@@ -13,6 +13,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 
 import git.artdeell.mojo.Tools;
+import git.artdeell.mojo.utils.RustCore;
 
 
 
@@ -68,11 +69,16 @@ public class HueView extends View {
     protected void regenerateGammaBitmap() {
         if(mGamma != null)
             mGamma.recycle();
-        mGamma = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
-        Paint paint = new Paint();
-        Canvas canvas = new Canvas(mGamma);
         mHeightHueRatio = 360/ mHeight;
         mHueHeightRatio = mHeight / 360;
+        mGamma = Bitmap.createBitmap(getWidth(), getHeight(), Bitmap.Config.ARGB_8888);
+        int[] pixels = RustCore.huePixels(getWidth(), getHeight());
+        if (pixels != null) {
+            mGamma.setPixels(pixels, 0, getWidth(), 0, 0, getWidth(), getHeight());
+            return;
+        }
+        Paint paint = new Paint();
+        Canvas canvas = new Canvas(mGamma);
         float[] hsvFiller = new float[] {0, 1, 1};
         for(float i = 0; i < mHeight; i++) {
             hsvFiller[0] = i * mHeightHueRatio;

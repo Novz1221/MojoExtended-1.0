@@ -26,6 +26,11 @@ extern void mojo_motion(int32_t kind, float factor, float *out, size_t count);
 extern void mojo_touch_batch(const float (*bounds)[4], size_t count, void *points, size_t len);
 extern int32_t mojo_gyro_step(float *state, float x, float y, float z, float w,
                               float sensitivity, int32_t smooth, int32_t warmup);
+extern void mojo_gamepad_joystick(float x, float y, float *out);
+extern void mojo_gamepad_delta(double magnitude, double angle, double sensitivity,
+                               double max_acceleration, double delta_nanos, float *out);
+extern void mojo_hue_pixels(int32_t width, int32_t height, uint32_t *out);
+extern void mojo_sv_pixels(int32_t width, int32_t height, uint32_t base, uint32_t *out);
 
 static void *direct_bytes(JNIEnv *env, jobject buffer, jlong bytes) {
     if (!buffer || (*env)->GetDirectBufferCapacity(env, buffer) < bytes) return NULL;
@@ -52,6 +57,50 @@ Java_git_artdeell_mojo_utils_RustCore_gyroStep(JNIEnv *env, jclass cls, jobject 
     if (!state) return -1;
     return mojo_gyro_step(state, x, y, z, w, sensitivity, smooth, warmup);
 }
+JNIEXPORT void JNICALL
+Java_git_artdeell_mojo_utils_RustCore_gamepadJoystick(JNIEnv *env, jclass cls,
+                                                      jfloat x, jfloat y, jfloatArray out) {
+    if (!out || (*env)->GetArrayLength(env, out) < 3) return;
+    jfloat *values = (*env)->GetFloatArrayElements(env, out, NULL);
+    if (!values) return;
+    mojo_gamepad_joystick(x, y, values);
+    (*env)->ReleaseFloatArrayElements(env, out, values, 0);
+}
+
+JNIEXPORT void JNICALL
+Java_git_artdeell_mojo_utils_RustCore_gamepadDelta(JNIEnv *env, jclass cls,
+                                                   jdouble magnitude, jdouble angle,
+                                                   jdouble sensitivity, jdouble max_accel,
+                                                   jlong delta_nanos, jobject out) {
+    float *values = direct_bytes(env, out, 2 * sizeof(float));
+    if (!values) return;
+    mojo_gamepad_delta(magnitude, angle, sensitivity, max_accel, (double) delta_nanos, values);
+}
+
+JNIEXPORT void JNICALL
+Java_git_artdeell_mojo_utils_RustCore_huePixels(JNIEnv *env, jclass cls,
+                                                jint width, jint height, jintArray out) {
+    if (width <= 0 || height <= 0 || !out) return;
+    jsize count = (*env)->GetArrayLength(env, out);
+    if (count < (jlong) width * height) return;
+    jint *pixels = (*env)->GetIntArrayElements(env, out, NULL);
+    if (!pixels) return;
+    mojo_hue_pixels(width, height, (uint32_t *) pixels);
+    (*env)->ReleaseIntArrayElements(env, out, pixels, 0);
+}
+
+JNIEXPORT void JNICALL
+Java_git_artdeell_mojo_utils_RustCore_svPixels(JNIEnv *env, jclass cls,
+                                               jint width, jint height, jint base, jintArray out) {
+    if (width <= 0 || height <= 0 || !out) return;
+    jsize count = (*env)->GetArrayLength(env, out);
+    if (count < (jlong) width * height) return;
+    jint *pixels = (*env)->GetIntArrayElements(env, out, NULL);
+    if (!pixels) return;
+    mojo_sv_pixels(width, height, (uint32_t) base, (uint32_t *) pixels);
+    (*env)->ReleaseIntArrayElements(env, out, pixels, 0);
+}
+
 typedef int32_t (*exchange_fn)(void *, int64_t, uint8_t *, size_t);
 extern int32_t mojo_transfer(const uint8_t *data, size_t len, int64_t size, void *ctx, exchange_fn exchange);
 

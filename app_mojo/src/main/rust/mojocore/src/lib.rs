@@ -13,6 +13,8 @@ mod motion;
 mod maven;
 mod contentmeta;
 mod version;
+mod gamepad;
+mod colors;
 mod touch;
 mod gyro;
 mod pacing;

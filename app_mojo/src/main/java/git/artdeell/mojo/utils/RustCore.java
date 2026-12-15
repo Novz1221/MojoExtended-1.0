@@ -162,6 +162,11 @@ public final class RustCore {
         return records(8, json);
     }
 
+    /** `year\0month\0day\0END`, atau null kalau formatnya bukan yyyy-MM-dd. */
+    public static String[] dateParts(String iso) {
+        return records(12, iso);
+    }
+
     /** Versi individual + inheritsFrom sudah digabung Rust; objek dibangun tanpa Gson. */
     public static JVersionList.Version versionFile(String path, boolean skipInheriting) {
         byte[] data = query(9, path + '\0' + (skipInheriting ? '1' : '0'));
@@ -430,6 +435,54 @@ public final class RustCore {
     static native void uiStop(long handle);
     static native void uiSetStyle(long handle, int track, int thumb, boolean pressed);
     private static native int[] renderCircle(int size, int argb);
+    private static native void gamepadJoystick(float x, float y, float[] out);
+    private static native void gamepadDelta(double magnitude, double angle, double sensitivity,
+                                            double maxAcceleration, long deltaNanos, java.nio.FloatBuffer out);
+    private static native void huePixels(int width, int height, int[] out);
+    private static native void svPixels(int width, int height, int base, int[] out);
+
+    public static boolean joystick(float x, float y, float[] out) {
+        if (!available || out == null || out.length < 3) return false;
+        try {
+            gamepadJoystick(x, y, out);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static boolean mouseDelta(double magnitude, double angle, double sensitivity,
+                                     double maxAcceleration, long deltaNanos, java.nio.FloatBuffer out) {
+        if (!available || out == null || !out.isDirect() || out.capacity() < 2) return false;
+        try {
+            gamepadDelta(magnitude, angle, sensitivity, maxAcceleration, deltaNanos, out);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    public static int[] huePixels(int width, int height) {
+        if (!available || width <= 0 || height <= 0) return null;
+        int[] out = new int[width * height];
+        try {
+            huePixels(width, height, out);
+            return out;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    public static int[] svPixels(int width, int height, int base) {
+        if (!available || width <= 0 || height <= 0) return null;
+        int[] out = new int[width * height];
+        try {
+            svPixels(width, height, base, out);
+            return out;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
 
     /** Piksel ARGB (tidak premultiplied) lingkaran size x size, atau null kalau Rust tidak tersedia. */
     public static int[] circlePixels(int size, int argb) {

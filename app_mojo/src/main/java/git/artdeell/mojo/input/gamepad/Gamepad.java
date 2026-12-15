@@ -35,6 +35,8 @@ import static git.artdeell.mojo.input.gamepad.GamepadJoystick.isJoystickEvent;
 import static git.artdeell.mojo.game.platform.Platform.PLATFORM;
 import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_DEADZONE_SCALE;
 import static git.artdeell.mojo.prefs.LauncherPreferences.PREF_SCALE_FACTOR;
+
+import git.artdeell.mojo.utils.RustCore;
 import static git.artdeell.mojo.CallbackBridge.sendMouseButton;
 
 import fr.spse.gamepad_remapper.GamepadHandler;
@@ -57,6 +59,8 @@ public class Gamepad implements PlatformGrabListener, GamepadHandler {
     private double mMouseMagnitude;
     private double mMouseAngle;
     private double mMouseSensitivity = 19;
+    private final java.nio.FloatBuffer mMouseDeltaBuffer = java.nio.ByteBuffer.allocateDirect(8)
+            .order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
 
     private GamepadMap mGameMap;
     private GamepadMap mMenuMap;
@@ -180,19 +184,26 @@ public class Gamepad implements PlatformGrabListener, GamepadHandler {
         long newFrameTime = System.nanoTime();
         if(mLastHorizontalValue != 0 || mLastVerticalValue != 0){
 
-            double acceleration = Math.pow(mMouseMagnitude, MOUSE_MAX_ACCELERATION);
-            if(acceleration > 1) acceleration = 1;
-
-            // Compute delta since last tick time
-            float deltaX = (float) (Math.cos(mMouseAngle) * acceleration * mMouseSensitivity);
-            float deltaY = (float) (Math.sin(mMouseAngle) * acceleration * mMouseSensitivity);
             newFrameTime = System.nanoTime();  // More accurate delta
-            float deltaTimeScale = ((newFrameTime - mLastFrameTime) / 16666666f); // Scale of 1 = 60Hz
-            deltaX *= deltaTimeScale;
-            deltaY *= deltaTimeScale;
+            long deltaNanos = newFrameTime - mLastFrameTime;
+            if (RustCore.mouseDelta(mMouseMagnitude, mMouseAngle, mMouseSensitivity,
+                    MOUSE_MAX_ACCELERATION, deltaNanos, mMouseDeltaBuffer)) {
+                Platform.cursorX += mMouseDeltaBuffer.get(0);
+                Platform.cursorY -= mMouseDeltaBuffer.get(1);
+            } else {
+                double acceleration = Math.pow(mMouseMagnitude, MOUSE_MAX_ACCELERATION);
+                if(acceleration > 1) acceleration = 1;
 
-            Platform.cursorX += deltaX;
-            Platform.cursorY -= deltaY;
+                // Compute delta since last tick time
+                float deltaX = (float) (Math.cos(mMouseAngle) * acceleration * mMouseSensitivity);
+                float deltaY = (float) (Math.sin(mMouseAngle) * acceleration * mMouseSensitivity);
+                float deltaTimeScale = (deltaNanos / 16666666f); // Scale of 1 = 60Hz
+                deltaX *= deltaTimeScale;
+                deltaY *= deltaTimeScale;
+
+                Platform.cursorX += deltaX;
+                Platform.cursorY -= deltaY;
+            }
 
             //Send the mouse to the game
             Platform.sendCursorPosition();

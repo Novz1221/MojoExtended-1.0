@@ -21,6 +21,17 @@ public class DateUtils {
      */
     public static Date parseReleaseDate(String releaseTime) throws ParseException {
         if(releaseTime == null) return null;
+        String[] parts = RustCore.dateParts(releaseTime);
+        if (parts != null && parts.length >= 4 && !"END".equals(parts[0])) {
+            try {
+                int year = Integer.parseInt(parts[0]);
+                int month = Integer.parseInt(parts[1]);
+                int day = Integer.parseInt(parts[2]);
+                return new GregorianCalendar(year, month - 1, day).getTime();
+            } catch (NumberFormatException ignored) {
+                // fallback ke SimpleDateFormat di bawah
+            }
+        }
         int tIndexOf = releaseTime.indexOf('T');
         if(tIndexOf != -1) releaseTime = releaseTime.substring(0, tIndexOf);
         return new SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH).parse(releaseTime);

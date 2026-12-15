@@ -16,6 +16,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 
 import git.artdeell.mojo.Tools;
+import git.artdeell.mojo.utils.RustCore;
 
 public class SVRectangleView extends View {
     private final Paint mColorPaint = new Paint();
@@ -100,6 +101,11 @@ public class SVRectangleView extends View {
         if(mSvRectangle != null)
             mSvRectangle.recycle();
         mSvRectangle = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        int[] pixels = RustCore.svPixels(w, h, mColorPaint.getColor());
+        if (pixels != null) {
+            mSvRectangle.setPixels(pixels, 0, w, 0, 0, w, h);
+            return;
+        }
         Paint rectPaint = new Paint();
         Canvas canvas = new Canvas(mSvRectangle);
         float h2f = h/2f;
