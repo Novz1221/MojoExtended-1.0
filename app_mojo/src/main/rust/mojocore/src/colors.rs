@@ -80,7 +80,7 @@ mod tests {
     fn sv_corners() {
         let mut out = [0u32; 4];
         mojo_sv_pixels(2, 2, 0xFFFF0000, out.as_mut_ptr());
-        assert_eq!(out[0], 0xFFFFFFFF); // putih
-        assert_eq!(out[3], 0xFF000000); // hitam
+        assert_eq!(out[0], 0xFF000000); // atas: hitam (sama seperti LinearGradient Java)
+        assert_eq!(out[3], 0xFFFF0000); // bawah kanan: warna dasar
     }
 }
