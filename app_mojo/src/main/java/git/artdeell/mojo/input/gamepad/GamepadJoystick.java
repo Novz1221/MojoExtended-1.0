@@ -42,8 +42,8 @@ public class GamepadJoystick {
 
     public double getAngleRadian(){
         //From -PI to PI
-        float[] native = nativeValues();
-        if (native != null) return native[0];
+        float[] nativeOut = nativeValues();
+        if (nativeOut != null) return nativeOut[0];
         // TODO misuse of the deadzone here !
         return -Math.atan2(getVerticalAxis(), getHorizontalAxis());
     }
@@ -58,8 +58,8 @@ public class GamepadJoystick {
     }
 
     public double getMagnitude(){
-        float[] native = nativeValues();
-        if (native != null) return native[1];
+        float[] nativeOut = nativeValues();
+        if (nativeOut != null) return nativeOut[1];
         float x = Math.abs(mHorizontalAxisValue);
         float y = Math.abs(mVerticalAxisValue);
 
@@ -81,8 +81,8 @@ public class GamepadJoystick {
 
 
     public int getHeightDirection(){
-        float[] native = nativeValues();
-        if (native != null) return native[1] == 0 ? DIRECTION_NONE : (int) native[2];
+        float[] nativeOut = nativeValues();
+        if (nativeOut != null) return nativeOut[1] == 0 ? DIRECTION_NONE : (int) nativeOut[2];
         if(getMagnitude() == 0) return DIRECTION_NONE;
         return ((int) ((getAngleDegree()+22.5)/45)) % 8;
     }
