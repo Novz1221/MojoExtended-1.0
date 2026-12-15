@@ -1,0 +1,11 @@
+[package]
+name = "mojo_native_activity"
+version = "0.1.0"
+edition = "2021"
+description = "Fondasi Activity Android murni Rust (android.app.NativeActivity)"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+android-activity = { version = "0.6", default-features = false, features = ["native-activity"] }

@@ -10,3 +10,5 @@ app_mojo/.cxx/
 .vs/
 /curseforge_key.txt
 /app_mojo/libs/ltw-release.aar
+/target-native/
+/app_mojo/src/main/jniLibs/

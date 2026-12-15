@@ -72,6 +72,17 @@ jobs:
           cargo --version
       - name: Test Rust (mojocore)
         run: cargo test --manifest-path app_mojo/src/main/rust/mojocore/Cargo.toml
+      - name: Build native Rust Activity
+        run: |
+          cargo build --manifest-path mojo-native-activity/Cargo.toml --release \
+            --target aarch64-linux-android --target-dir target-native
+          cargo build --manifest-path mojo-native-activity/Cargo.toml --release \
+            --target armv7-linux-androideabi --target-dir target-native
+          mkdir -p app_mojo/src/main/jniLibs/arm64-v8a app_mojo/src/main/jniLibs/armeabi-v7a
+          cp target-native/aarch64-linux-android/release/libmojo_native_activity.so \
+            app_mojo/src/main/jniLibs/arm64-v8a/
+          cp target-native/armv7-linux-androideabi/release/libmojo_native_activity.so \
+            app_mojo/src/main/jniLibs/armeabi-v7a/
       - name: Create out directory
         run: mkdir out
       - name: Build Publishing .aab

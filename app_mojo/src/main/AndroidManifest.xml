@@ -65,6 +65,14 @@
             </intent-filter>
         </activity>
         <activity
+            android:name="android.app.NativeActivity"
+            android:label="@string/app_short_name"
+            android:exported="false">
+            <meta-data
+                android:name="android.app.lib_name"
+                android:value="mojo_native_activity" />
+        </activity>
+        <activity
             android:name=".LauncherActivity"
             android:label="@string/app_short_name"
             android:windowSoftInputMode="adjustResize"/>
