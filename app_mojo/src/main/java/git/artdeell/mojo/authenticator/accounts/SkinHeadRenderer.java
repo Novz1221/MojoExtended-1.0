@@ -78,7 +78,7 @@ public class SkinHeadRenderer {
      * @param off the amount by how much each point should be offset to the right
      */
     private void applyFace(float[] dst, int face, float mul, float off) {
-        if (RustCore.skinMesh(face, mul, off, mNativeMesh)) {
+        if (RustCore.fillSkinMesh(face, mul, off, mNativeMesh)) {
             System.arraycopy(mNativeMesh, 0, dst, 0, 8);
             return;
         }

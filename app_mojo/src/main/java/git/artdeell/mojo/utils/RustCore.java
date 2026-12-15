@@ -455,7 +455,7 @@ public final class RustCore {
     private static native void svPixels(int width, int height, int base, int[] out);
     private static native void skinMesh(int face, float multiplier, float offset, float[] out);
 
-    public static boolean skinMesh(int face, float multiplier, float offset, float[] out) {
+    public static boolean fillSkinMesh(int face, float multiplier, float offset, float[] out) {
         if (!available || out == null || out.length < 8) return false;
         try {
             skinMesh(face, multiplier, offset, out);
