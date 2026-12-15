@@ -236,7 +236,7 @@ fn content_query(input: &str) -> Option<Vec<u8>> {
 /// `path\0index\0assetsPath\0obsoletePath\0mode\0` → `base\0rel\0remote\0size\0...`
 fn asset_index_query(input: &str) -> Option<Vec<u8>> {
     let mut f = input.split('\0');
-    let (Some(path), Some(index), Some(assets), Some(obsolete), Some(mode)) =
+    let (Some(path), Some(index), Some(assets_path), Some(obsolete), Some(mode)) =
         (f.next(), f.next(), f.next(), f.next(), f.next())
     else {
         return None;
@@ -251,9 +251,9 @@ fn asset_index_query(input: &str) -> Option<Vec<u8>> {
     let base = if mapped {
         obsolete.to_string()
     } else if virtual_ {
-        assets.to_string()
+        assets_path.to_string()
     } else {
-        format!("{assets}/objects")
+        format!("{assets_path}/objects")
     };
     let hashed = !virtual_ && !mapped;
     let objects = json.get("objects")?.as_object()?;

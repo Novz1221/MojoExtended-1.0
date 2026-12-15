@@ -9,7 +9,7 @@ pub struct MavenName {
 }
 
 pub fn parse(name: &str) -> Option<MavenName> {
-    let mut parts: Vec<&str> = name.split(':').collect();
+    let parts: Vec<&str> = name.split(':').collect();
     if parts.len() < 3 || parts.len() > 4 || parts.iter().any(|p| p.is_empty()) {
         return None;
     }
