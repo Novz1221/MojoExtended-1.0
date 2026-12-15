@@ -83,6 +83,13 @@ jobs:
           test -x "$NDK_BIN/aarch64-linux-android24-clang" || {
             echo "Android NDK clang tidak ditemukan di $NDK_BIN" >&2; exit 1; }
           export PATH="$NDK_BIN:$PATH"
+          # Cargo hanya membaca .cargo/config.toml dari working directory (root repo),
+          # bukan dari folder manifest. Karena build dijalankan dari root dengan
+          # --manifest-path, config linker di mojo-native-activity/.cargo tidak dipakai
+          # dan rustc jatuh ke `cc` host (gagal mencari -landroid/-llog).
+          # Set linker lewat env var dengan path absolut agar selalu terpakai.
+          export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$NDK_BIN/aarch64-linux-android24-clang"
+          export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$NDK_BIN/armv7a-linux-androideabi24-clang"
           cargo build --manifest-path mojo-native-activity/Cargo.toml --release \
             --target aarch64-linux-android --target-dir target-native
           cargo build --manifest-path mojo-native-activity/Cargo.toml --release \
