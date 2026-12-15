@@ -8,7 +8,7 @@ fn android_main(app: android_activity::AndroidApp) {
     loop {
         let mut terminate = false;
         app.poll_events(None, |event| {
-            if matches!(event, PollEvent::Main(MainEvent::Terminate { .. })) {
+            if matches!(event, PollEvent::Main(MainEvent::Destroy)) {
                 terminate = true;
             }
         });
