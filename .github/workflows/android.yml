@@ -74,6 +74,15 @@ jobs:
         run: cargo test --manifest-path app_mojo/src/main/rust/mojocore/Cargo.toml
       - name: Build native Rust Activity
         run: |
+          # rustc memerlukan linker NDK (bukan cc host) untuk target Android.
+          NDK_HOME="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-}}"
+          if [ -z "$NDK_HOME" ]; then
+            NDK_HOME=$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)
+          fi
+          NDK_BIN="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -x "$NDK_BIN/aarch64-linux-android24-clang" || {
+            echo "Android NDK clang tidak ditemukan di $NDK_BIN" >&2; exit 1; }
+          export PATH="$NDK_BIN:$PATH"
           cargo build --manifest-path mojo-native-activity/Cargo.toml --release \
             --target aarch64-linux-android --target-dir target-native
           cargo build --manifest-path mojo-native-activity/Cargo.toml --release \

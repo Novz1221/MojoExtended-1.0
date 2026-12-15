@@ -1,0 +1,8 @@
+# Linker Android NDK untuk build cdylib NativeActivity.
+# Wrapper clang API 24 dipilih karena minSdk aplikasi adalah 24.
+# Workflow CI menambahkan folder toolchains/llvm/prebuilt/linux-x86_64/bin ke PATH.
+[target.aarch64-linux-android]
+linker = "aarch64-linux-android24-clang"
+
+[target.armv7-linux-androideabi]
+linker = "armv7a-linux-androideabi24-clang"
