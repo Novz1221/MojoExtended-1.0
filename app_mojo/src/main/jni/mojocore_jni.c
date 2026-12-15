@@ -31,6 +31,7 @@ extern void mojo_gamepad_delta(double magnitude, double angle, double sensitivit
                                double max_acceleration, double delta_nanos, float *out);
 extern void mojo_hue_pixels(int32_t width, int32_t height, uint32_t *out);
 extern void mojo_sv_pixels(int32_t width, int32_t height, uint32_t base, uint32_t *out);
+extern void mojo_skin_mesh(int32_t face, float multiplier, float offset, float *out);
 
 static void *direct_bytes(JNIEnv *env, jobject buffer, jlong bytes) {
     if (!buffer || (*env)->GetDirectBufferCapacity(env, buffer) < bytes) return NULL;
@@ -99,6 +100,17 @@ Java_git_artdeell_mojo_utils_RustCore_svPixels(JNIEnv *env, jclass cls,
     if (!pixels) return;
     mojo_sv_pixels(width, height, (uint32_t) base, (uint32_t *) pixels);
     (*env)->ReleaseIntArrayElements(env, out, pixels, 0);
+}
+
+JNIEXPORT void JNICALL
+Java_git_artdeell_mojo_utils_RustCore_skinMesh(JNIEnv *env, jclass cls,
+                                               jint face, jfloat multiplier, jfloat offset,
+                                               jfloatArray out) {
+    if (!out || (*env)->GetArrayLength(env, out) < 8) return;
+    jfloat *values = (*env)->GetFloatArrayElements(env, out, NULL);
+    if (!values) return;
+    mojo_skin_mesh(face, multiplier, offset, values);
+    (*env)->ReleaseFloatArrayElements(env, out, values, 0);
 }
 
 typedef int32_t (*exchange_fn)(void *, int64_t, uint8_t *, size_t);

@@ -167,6 +167,19 @@ public final class RustCore {
         return records(12, iso);
     }
 
+    /** Substitusi `${key}` memakai Rust; null kalau Rust tidak tersedia. */
+    public static String insertJsonValue(String value, Map<String, String> values) {
+        if (!available || value == null || values == null || values.isEmpty()) return null;
+        StringBuilder input = new StringBuilder(value);
+        for (Map.Entry<String, String> entry : values.entrySet()) {
+            input.append('\0').append(entry.getKey()).append('\0')
+                    .append(entry.getValue() == null ? "" : entry.getValue());
+        }
+        input.append("\0END");
+        byte[] result = query(13, input.toString());
+        return result == null ? null : new String(result, StandardCharsets.UTF_8);
+    }
+
     /** Versi individual + inheritsFrom sudah digabung Rust; objek dibangun tanpa Gson. */
     public static JVersionList.Version versionFile(String path, boolean skipInheriting) {
         byte[] data = query(9, path + '\0' + (skipInheriting ? '1' : '0'));
@@ -440,6 +453,17 @@ public final class RustCore {
                                             double maxAcceleration, long deltaNanos, java.nio.FloatBuffer out);
     private static native void huePixels(int width, int height, int[] out);
     private static native void svPixels(int width, int height, int base, int[] out);
+    private static native void skinMesh(int face, float multiplier, float offset, float[] out);
+
+    public static boolean skinMesh(int face, float multiplier, float offset, float[] out) {
+        if (!available || out == null || out.length < 8) return false;
+        try {
+            skinMesh(face, multiplier, offset, out);
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
 
     public static boolean joystick(float x, float y, float[] out) {
         if (!available || out == null || out.length < 3) return false;

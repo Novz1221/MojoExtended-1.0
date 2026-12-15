@@ -19,6 +19,8 @@ public class JSONUtils {
     }
     
     public static String insertSingleJSONValue(String value, Map<String, String> keyValueMap) {
+        String nativeValue = RustCore.insertJsonValue(value, keyValueMap);
+        if (nativeValue != null) return nativeValue;
         String valueInserted = value;
         for (Map.Entry<String, String> keyValue : keyValueMap.entrySet()) {
             valueInserted = valueInserted.replace("${" + keyValue.getKey() + "}", keyValue.getValue() == null ? "" : keyValue.getValue());

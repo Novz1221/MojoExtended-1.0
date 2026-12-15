@@ -15,6 +15,7 @@ mod contentmeta;
 mod version;
 mod gamepad;
 mod colors;
+mod skin;
 mod touch;
 mod gyro;
 mod pacing;

@@ -5,6 +5,8 @@ import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.util.Log;
 
+import git.artdeell.mojo.utils.RustCore;
+
 import java.util.HashSet;
 import java.util.Set;
 
@@ -35,6 +37,7 @@ public class SkinHeadRenderer {
 
     private int mCoordScale = 1;
     private final float[] mMeshBuffer = new float[8];
+    private final float[] mNativeMesh = new float[8];
     private final Set<Bitmap> mTempBitmaps = new HashSet<>();
 
     private Bitmap getSubregion(Bitmap src, int left, int top, int right, int bottom) {
@@ -75,6 +78,10 @@ public class SkinHeadRenderer {
      * @param off the amount by how much each point should be offset to the right
      */
     private void applyFace(float[] dst, int face, float mul, float off) {
+        if (RustCore.skinMesh(face, mul, off, mNativeMesh)) {
+            System.arraycopy(mNativeMesh, 0, dst, 0, 8);
+            return;
+        }
         switch (face) {
             case FACE_LEFT:
                 dst[0] = ISO_POINTS[5][0] * mul + off; dst[1] = ISO_POINTS[5][1] * mul + off;

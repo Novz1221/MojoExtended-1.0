@@ -148,6 +148,17 @@ fn assets(input: &str) -> Option<Vec<u8>> {
     Some(result)
 }
 
+/// op 13: substitusi `${key}` pada argument. `template\0key\0value\0...\0END`.
+fn insert_json_variables(input: &str) -> Option<Vec<u8>> {
+    let mut fields = input.split('\0');
+    let mut result = fields.next()?.to_string();
+    while let (Some(key), Some(value)) = (fields.next(), fields.next()) {
+        if key == "END" { break; }
+        result = result.replace(&format!("${{{key}}}"), value);
+    }
+    Some(result.into_bytes())
+}
+
 /// op 12: tanggal rilis `yyyy-MM-dd` (atau awalan ISO) → `year\0month\0day\0END`.
 fn date_parts(input: &str) -> Option<Vec<u8>> {
     let date = input.split('T').next()?;
@@ -430,6 +441,7 @@ pub unsafe extern "C" fn mojo_catalog(
         10 => crate::version::object(s),
         11 => crate::version::file_properties(s),
         12 => date_parts(s),
+        13 => insert_json_variables(s),
         _ => None,
     });
     let Some(bytes) = result else {
@@ -546,5 +558,11 @@ mod tests {
         assert_eq!(fields[2], "13");
         assert_eq!(fields[3], "END");
         assert!(date_parts("13/06/2024").is_none());
+    }
+
+    #[test]
+    fn json_variable_substitution() {
+        let out = insert_json_variables("--x ${a} --y ${b}\0a\0A\0b\0B\0END\0").unwrap();
+        assert_eq!(std::str::from_utf8(&out).unwrap(), "--x A --y B");
     }
 }
