@@ -25,6 +25,13 @@ public class JREUtils {
             @Override
             public void run() {
                 try {
+                    try {
+                        Logger.captureLogcat();
+                        return;
+                    } catch (UnsatisfiedLinkError | IOException unavailable) {
+                        // Legacy C runtime or a device that disallows native process creation.
+                        Log.w("jrelog-logcat", "Using Java log reader", unavailable);
+                    }
                     if (logcatPb == null) {
                         // No filtering by tag anymore as that relied on incorrect log levels set in log.h
                         logcatPb = new ProcessBuilder().command("logcat", /* "-G", "1mb", */ "-v", "brief", "-s", "jrelog", "LIBGL", "NativeInput").redirectErrorStream(true);

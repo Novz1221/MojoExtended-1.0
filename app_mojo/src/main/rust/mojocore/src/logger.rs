@@ -1,11 +1,15 @@
 //! Port stdio_is.c: alihkan stdout/stderr ke pipe, tulis ke latestlog.txt dan kirim ke listener Java.
 use crate::jni::*;
 use crate::sys;
-use std::io::Read;
-use std::os::unix::io::{FromRawFd, IntoRawFd};
-use std::sync::atomic::{AtomicI32, AtomicPtr, Ordering};
+use std::fs::File;
+use std::io::{self, Read, Write};
+use std::os::unix::io::FromRawFd;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicPtr, Ordering};
+use std::sync::Mutex;
 
-static LOG_FD: AtomicI32 = AtomicI32::new(-1);
+static LOG: Mutex<Option<File>> = Mutex::new(None);
+static LISTENER_LOCK: Mutex<()> = Mutex::new(());
 static LISTENER: AtomicPtr<std::ffi::c_void> = AtomicPtr::new(std::ptr::null_mut());
 static ON_EVENT: AtomicPtr<std::ffi::c_void> = AtomicPtr::new(std::ptr::null_mut());
 
@@ -13,19 +17,88 @@ fn contains(hay: &[u8], needle: &[u8]) -> bool {
     hay.windows(needle.len()).any(|w| w == needle)
 }
 
-/// true = baris boleh diteruskan ke listener
-fn record_buffer(buf: &[u8]) -> bool {
-    if contains(buf, b"Session ID is") {
-        return false;
+fn record_buffer(buf: &[u8]) {
+    // Write immediately to the kernel page cache. Let Android schedule disk writeback.
+    if let Some(file) = LOG.lock().unwrap().as_mut() {
+        let _ = file.write_all(buf);
     }
-    let fd = LOG_FD.load(Ordering::Acquire);
-    if fd != -1 {
-        unsafe {
-            sys::write(fd, buf.as_ptr() as *const _, buf.len());
-            sys::fdatasync(fd);
+}
+
+// Keep the Java listener alive while the overlay can be closed on another thread.
+unsafe fn listener_ref(env: Env) -> jobject {
+    if LISTENER.load(Ordering::Acquire).is_null() {
+        return std::ptr::null_mut();
+    }
+    let _guard = LISTENER_LOCK.lock().unwrap();
+    new_local_ref(env, LISTENER.load(Ordering::Acquire))
+}
+
+unsafe fn publish(env: Env, bytes: &[u8]) {
+    record_buffer(bytes);
+    let listener = listener_ref(env);
+    if listener.is_null() { return; }
+    let text = bytes.strip_suffix(b"\n").unwrap_or(bytes);
+    let chars: Vec<u16> = String::from_utf8_lossy(text).encode_utf16().collect();
+    let js = new_string_utf16(env, &chars);
+    if !js.is_null() {
+        call_void_method_1(env, listener, ON_EVENT.load(Ordering::Acquire), js);
+        delete_local_ref(env, js);
+    }
+    delete_local_ref(env, listener);
+}
+
+// Preserve partial lines across reads. Drop oversized records until their newline
+// so a split filter marker cannot leak and a noisy producer cannot grow memory.
+fn pump(mut input: impl Read, mut emit: impl FnMut(&[u8])) -> io::Result<()> {
+    const LIMIT: usize = 64 * 1024;
+    let mut buf = [0u8; 16384];
+    let mut line = Vec::new();
+    let mut batch = Vec::with_capacity(buf.len());
+    let mut skipping = false;
+    loop {
+        let n = match input.read(&mut buf) {
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            result => result?,
+        };
+        if n == 0 {
+            if !line.is_empty() && !contains(&line, b"Session ID is") { emit(&line); }
+            return Ok(());
+        }
+        for part in buf[..n].split_inclusive(|&b| b == b'\n') {
+            if line.len() + part.len() > LIMIT {
+                line.clear();
+                skipping = true;
+            }
+            if !skipping { line.extend_from_slice(part); }
+            if part.ends_with(b"\n") {
+                if !skipping && !contains(&line, b"Session ID is") {
+                    batch.extend_from_slice(&line);
+                }
+                skipping = false;
+                line.clear();
+            }
+        }
+        if !batch.is_empty() {
+            emit(&batch);
+            batch.clear();
         }
     }
-    true
+}
+
+fn capture(env: Env) -> io::Result<()> {
+    let mut child = Command::new("/system/bin/logcat")
+        .args(["-T", "1", "-v", "brief", "-s", "jrelog", "LIBGL", "NativeInput"])
+        .stdout(Stdio::piped()).stderr(Stdio::null()).spawn()?;
+    let result = pump(child.stdout.take().unwrap(), |bytes| unsafe { publish(env, bytes) });
+    if result.is_err() { let _ = child.kill(); }
+    let status = child.wait()?;
+    result?;
+    if status.success() { Ok(()) } else { Err(io::Error::other(status.to_string())) }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn Java_git_artdeell_mojo_Logger_captureLogcat(env: Env, _c: jclass) {
+    if let Err(e) = capture(env) { throw_io(env, &e.to_string()); }
 }
 
 fn logger_thread(vm: usize, read_fd: i32) {
@@ -35,28 +108,8 @@ fn logger_thread(vm: usize, read_fd: i32) {
         if vm_attach(vm, &mut env) != JNI_OK {
             return;
         }
-        let mut f = std::fs::File::from_raw_fd(read_fd);
-        let mut buf = [0u8; 2050];
-        loop {
-            let n = match f.read(&mut buf[..2049]) {
-                Ok(0) | Err(_) => break,
-                Ok(n) => n,
-            };
-            let record = record_buffer(&buf[..n]);
-            let mut len = n;
-            if buf[len - 1] == b'\n' {
-                len -= 1;
-            }
-            buf[len] = 0;
-            let listener = LISTENER.load(Ordering::Acquire);
-            if record && !listener.is_null() {
-                // NewStringUTF membaca sampai NUL pertama, sama seperti kode C
-                let js = new_string_utf(env, buf.as_ptr() as *const _);
-                call_void_method_1(env, listener, ON_EVENT.load(Ordering::Acquire), js);
-                delete_local_ref(env, js);
-            }
-        }
-        let _ = f.into_raw_fd();
+        let f = File::from_raw_fd(read_fd);
+        let _ = pump(f, |bytes| publish(env, bytes));
         vm_detach(vm);
     }
 }
@@ -69,10 +122,6 @@ unsafe fn throw_io(env: Env, msg: &str) {
 
 #[no_mangle]
 pub unsafe extern "C" fn Java_git_artdeell_mojo_Logger_begin(env: Env, _c: jclass, log_path: jstring) {
-    let old = LOG_FD.swap(-1, Ordering::AcqRel);
-    if old != -1 {
-        drop(std::fs::File::from_raw_fd(old));
-    }
     if ON_EVENT.load(Ordering::Acquire).is_null() {
         let cls = find_class(env, cs!("git/artdeell/mojo/Logger$eventLogListener"));
         ON_EVENT.store(
@@ -89,9 +138,8 @@ pub unsafe extern "C" fn Java_git_artdeell_mojo_Logger_begin(env: Env, _c: jclas
 
     let Some(path) = crate::util::jstring_to_string(env, log_path) else { return };
     match std::fs::OpenOptions::new().write(true).truncate(true).open(&path) {
-        Ok(f) => LOG_FD.store(f.into_raw_fd(), Ordering::Release),
+        Ok(f) => *LOG.lock().unwrap() = Some(f),
         Err(e) => {
-            LOG_FD.store(0, Ordering::Release);
             throw_io(env, &e.to_string());
             return;
         }
@@ -100,10 +148,7 @@ pub unsafe extern "C" fn Java_git_artdeell_mojo_Logger_begin(env: Env, _c: jclas
     get_java_vm(env, &mut vm);
     let (vmu, rfd) = (vm as usize, pfd[0]);
     if let Err(e) = std::thread::Builder::new().spawn(move || logger_thread(vmu, rfd)) {
-        let fd = LOG_FD.swap(-1, Ordering::AcqRel);
-        if fd > 0 {
-            drop(std::fs::File::from_raw_fd(fd));
-        }
+        *LOG.lock().unwrap() = None;
         throw_io(env, &e.to_string());
     }
 }
@@ -117,17 +162,45 @@ pub unsafe extern "C" fn Java_git_artdeell_mojo_Logger_appendToLog(env: Env, _c:
     let mut v = std::ffi::CStr::from_ptr(p).to_bytes().to_vec();
     release_string_utf_chars(env, text, p);
     v.push(b'\n');
-    let listener = LISTENER.load(Ordering::Acquire);
-    if record_buffer(&v) && !listener.is_null() {
+    if contains(&v, b"Session ID is") { return; }
+    record_buffer(&v);
+    let listener = listener_ref(env);
+    if !listener.is_null() {
         call_void_method_1(env, listener, ON_EVENT.load(Ordering::Acquire), text);
+        delete_local_ref(env, listener);
     }
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn Java_git_artdeell_mojo_Logger_setLogListener(env: Env, _c: jclass, l: jobject) {
     let new = if l.is_null() { std::ptr::null_mut() } else { new_global_ref(env, l) };
+    let _guard = LISTENER_LOCK.lock().unwrap();
     let old = LISTENER.swap(new, Ordering::AcqRel);
     if !old.is_null() {
         delete_global_ref(env, old);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn split_records_and_filter() {
+        let text = "first\nSession ID is private\n🎵\nlast".as_bytes();
+        for i in 0..=text.len() {
+            let mut output = Vec::new();
+            pump((&text[..i]).chain(&text[i..]), |b| output.extend_from_slice(b)).unwrap();
+            assert_eq!(output, "first\n🎵\nlast".as_bytes());
+        }
+    }
+
+    #[test]
+    fn batch_and_recover_after_oversized_line() {
+        let mut text = vec![b'x'; 65537];
+        text.extend_from_slice(b"\na\nb\nc\n");
+        let mut events = Vec::new();
+        pump(text.as_slice(), |b| events.push(b.to_vec())).unwrap();
+        assert_eq!(events, vec![b"a\nb\nc\n".to_vec()]);
     }
 }

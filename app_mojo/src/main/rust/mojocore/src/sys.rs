@@ -9,7 +9,6 @@ extern "C" {
     pub fn getenv(name: *const c_char) -> *const c_char;
     pub fn pipe(fds: *mut c_int) -> c_int;
     pub fn dup2(a: c_int, b: c_int) -> c_int;
-    pub fn fdatasync(fd: c_int) -> c_int;
     pub fn write(fd: c_int, buf: *const c_void, n: usize) -> isize;
     pub fn chdir(path: *const c_char) -> c_int;
 

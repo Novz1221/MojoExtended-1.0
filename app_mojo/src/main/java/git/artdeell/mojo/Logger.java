@@ -14,6 +14,9 @@ public class Logger {
     /** Reset the log file, effectively erasing any previous logs */
     public static native void begin(String logFilePath);
 
+    /** Runs on the log worker until the Android logcat process exits. */
+    public static native void captureLogcat() throws java.io.IOException;
+
     /** Small listener for anything listening to the log */
     @Keep
     public interface eventLogListener {

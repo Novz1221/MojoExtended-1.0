@@ -117,6 +117,14 @@ pub unsafe fn delete_local_ref(env: Env, o: jobject) {
     let f: unsafe extern "C" fn(Env, jobject) = slot(tbl(env), E::DeleteLocalRef);
     f(env, o)
 }
+pub unsafe fn new_local_ref(env: Env, o: jobject) -> jobject {
+    let f: unsafe extern "C" fn(Env, jobject) -> jobject = slot(tbl(env), E::NewLocalRef);
+    f(env, o)
+}
+pub unsafe fn new_string_utf16(env: Env, s: &[u16]) -> jstring {
+    let f: unsafe extern "C" fn(Env, *const u16, jsize) -> jstring = slot(tbl(env), E::NewString);
+    f(env, s.as_ptr(), s.len() as jsize)
+}
 pub unsafe fn new_object_str_int_int(env: Env, cls: jclass, ctor: jmethodID, a: jobject, b: jint, c: jint) -> jobject {
     // NewObject bervariasi (variadic)
     let f: unsafe extern "C" fn(Env, jclass, jmethodID, ...) -> jobject = slot(tbl(env), E::NewObject);

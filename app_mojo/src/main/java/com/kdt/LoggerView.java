@@ -49,8 +49,6 @@ public class LoggerView extends ConstraintLayout {
         inflate(getContext(), R.layout.view_logger, this);
         mLogTextView = findViewById(R.id.content_log_view);
         mLogTextView.setTypeface(Typeface.MONOSPACE);
-        //TODO clamp the max text so it doesn't go oob
-        mLogTextView.setMaxLines(Integer.MAX_VALUE);
         mLogTextView.setEllipsize(null);
         mLogTextView.setVisibility(GONE);
 
@@ -64,7 +62,11 @@ public class LoggerView extends ConstraintLayout {
                     }else{
                         mLogTextView.setText("");
                         Logger.setLogListener(null); // Makes the JNI code be able to skip expensive logger callbacks
-                        // NOTE: was tested by rapidly smashing the log on/off button, no sync issues found :)
+                        synchronized (pending) {
+                            pending.setLength(0);
+                            removeCallbacks(renderLog);
+                            scheduled = false;
+                        }
                     }
                 });
         mLogToggle.setChecked(false);
@@ -88,14 +90,36 @@ public class LoggerView extends ConstraintLayout {
         autoscrollToggle.setChecked(true);
 
         // Listen to logs
-        mLogListener = text -> {
-            if(mLogTextView.getVisibility() != VISIBLE) return;
-            post(() -> {
-                mLogTextView.append(text + '\n');
-                if(mScrollView.isKeepFocusing()) mScrollView.fullScroll(View.FOCUS_DOWN);
-            });
-
-        };
+        mLogListener = this::queueLog;
     }
+
+    private static final int MAX_CHARS = 64 * 1024;
+    private final StringBuilder pending = new StringBuilder();
+    private boolean scheduled;
+
+    private void queueLog(String text) {
+        synchronized (pending) {
+            pending.append(text).append('\n');
+            if (pending.length() > MAX_CHARS) pending.delete(0, pending.length() - MAX_CHARS);
+            if (!scheduled) scheduled = postDelayed(renderLog, 100);
+        }
+    }
+
+    private final Runnable renderLog = () -> {
+        String batch;
+        synchronized (pending) {
+            scheduled = false;
+            batch = pending.toString();
+            pending.setLength(0);
+        }
+        if (mLogTextView.getVisibility() != VISIBLE) return;
+        int excess = mLogTextView.length() + batch.length() - MAX_CHARS;
+        if (excess > 0) {
+            CharSequence old = mLogTextView.getText();
+            mLogTextView.setText(old.subSequence(Math.max(excess, old.length() / 2), old.length()));
+        }
+        mLogTextView.append(batch);
+        if (mScrollView.isKeepFocusing()) mScrollView.fullScroll(View.FOCUS_DOWN);
+    };
 
 }
