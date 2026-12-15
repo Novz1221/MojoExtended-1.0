@@ -280,14 +280,8 @@ public class MoJsonDownloader extends Downloader {
     }
 
     private JVersionList.Version parseVersionFile(File file) throws PresentableException {
-        String canonical = RustCore.versionFile(file.getAbsolutePath(), true);
-        if (canonical != null) {
-            try {
-                return Tools.GLOBAL_GSON.fromJson(canonical, JVersionList.Version.class);
-            } catch (Exception ignored) {
-                // fallback ke Gson langsung di bawah
-            }
-        }
+        JVersionList.Version nativeVersion = RustCore.versionFile(file.getAbsolutePath(), true);
+        if (nativeVersion != null) return nativeVersion;
         return checkedParseJson(file, JVersionList.Version.class);
     }
 

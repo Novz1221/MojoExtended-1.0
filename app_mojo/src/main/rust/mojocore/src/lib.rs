@@ -12,6 +12,7 @@ mod transfer;
 mod motion;
 mod maven;
 mod contentmeta;
+mod version;
 mod touch;
 mod gyro;
 mod pacing;

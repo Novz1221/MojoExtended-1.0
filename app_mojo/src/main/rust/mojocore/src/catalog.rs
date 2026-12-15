@@ -173,20 +173,21 @@ fn version_list_query(input: &str) -> Option<Vec<u8>> {
 
 /// op 9: parse file versi individual + gabung inheritsFrom di Rust.
 /// Hasilnya JSON kanonik yang masih di-bind Gson di Java (tahap 2).
-fn version_file_query(input: &str) -> Option<String> {
+fn version_file_query(input: &str) -> Option<Vec<u8>> {
     use serde_json::Value;
+    let canonical = |v: &Value| serde_json::to_string(v).ok().and_then(|s| crate::version::object(&s));
     let mut f = input.split('\0');
     let path = Path::new(f.next()?);
     let skip = f.next()? == "1";
     let custom: Value = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
     if skip {
-        return serde_json::to_string(&custom).ok();
+        return canonical(&custom);
     }
     let inherits = custom.get("inheritsFrom").and_then(Value::as_str);
     let own_id = custom.get("id").and_then(Value::as_str).unwrap_or("");
-    let Some(inherits) = inherits else { return serde_json::to_string(&custom).ok() };
+    let Some(inherits) = inherits else { return canonical(&custom) };
     if inherits == own_id {
-        return serde_json::to_string(&custom).ok();
+        return canonical(&custom);
     }
     let parent_path = path.parent()?.join(inherits).join(format!("{inherits}.json"));
     let mut parent: Value = serde_json::from_slice(&fs::read(parent_path).ok()?).ok()?;
@@ -234,7 +235,7 @@ fn version_file_query(input: &str) -> Option<String> {
             java.insert("majorVersion".into(), Value::from(version));
         }
     }
-    serde_json::to_string(&parent).ok()
+    canonical(&parent)
 }
 
 fn push_fields(fields: &[&str]) -> Vec<u8> {
@@ -401,7 +402,9 @@ pub unsafe extern "C" fn mojo_catalog(
         6 => content_query(s),
         7 => asset_index_query(s),
         8 => version_list_query(s),
-        9 => version_file_query(s).map(String::into_bytes),
+        9 => version_file_query(s),
+        10 => crate::version::object(s),
+        11 => crate::version::file_properties(s),
         _ => None,
     });
     let Some(bytes) = result else {
@@ -497,15 +500,15 @@ mod tests {
             r#"{"id":"custom","inheritsFrom":"base","mainClass":"Custom","arguments":{"game":["--a","2","--b"]}}"#,
         ).unwrap();
         let out = version_file_query(&format!("{}\0{}", custom.display(), 0)).unwrap();
-        let merged: serde_json::Value = serde_json::from_str(&out).unwrap();
-        assert_eq!(merged["mainClass"], "Custom");
-        assert_eq!(merged["id"], "custom");
-        assert_eq!(merged["javaVersion"]["majorVersion"], 17);
-        let game = merged["arguments"]["game"].as_array().unwrap();
-        assert_eq!(game.len(), 3);
-        assert_eq!(game[0].as_str(), Some("--a"));
-        assert_eq!(game[1].as_str(), Some("1"));
-        assert_eq!(game[2].as_str(), Some("--b"));
+        let fields: Vec<&str> = std::str::from_utf8(&out).unwrap().split('\0').collect();
+        assert_eq!(fields[0], "custom");       // id
+        assert_eq!(fields[9], "Custom");       // mainClass
+        assert_eq!(fields[14], "17");          // javaVersion.majorVersion
+        // arguments.game: count=3, lalu pasangan tag S + nilai
+        assert_eq!(fields[28], "3");
+        assert_eq!(fields[30], "--a");
+        assert_eq!(fields[32], "1");
+        assert_eq!(fields[34], "--b");
         fs::remove_dir_all(dir).unwrap();
     }
 }

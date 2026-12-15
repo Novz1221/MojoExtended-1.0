@@ -2,6 +2,18 @@ package git.artdeell.mojo.utils;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import git.artdeell.mojo.JVersionList;
+import git.artdeell.mojo.value.ClientInfo;
+import git.artdeell.mojo.value.DependentLibrary;
+import git.artdeell.mojo.value.ExtractSettings;
+import git.artdeell.mojo.value.LibraryArtifact;
+import git.artdeell.mojo.value.MoJsonRule;
+import git.artdeell.mojo.utils.maven.MavenName;
 
 /**
  * Jembatan ke pustaka native Rust "mojocore". Kalau pustaka tidak ada (build tanpa Rust),
@@ -150,10 +162,250 @@ public final class RustCore {
         return records(8, json);
     }
 
-    /** Versi individual + inheritsFrom sudah digabung Rust; hasilnya JSON kanonik. */
-    public static String versionFile(String path, boolean skipInheriting) {
+    /** Versi individual + inheritsFrom sudah digabung Rust; objek dibangun tanpa Gson. */
+    public static JVersionList.Version versionFile(String path, boolean skipInheriting) {
         byte[] data = query(9, path + '\0' + (skipInheriting ? '1' : '0'));
-        return data == null ? null : new String(data, StandardCharsets.UTF_8);
+        return data == null ? null : parseVersion(new VersionCursor(data));
+    }
+
+    /** Parse satu objek versi dari JSON mentah memakai wire format Rust. */
+    public static JVersionList.Version versionObject(String json) {
+        byte[] data = query(10, json);
+        return data == null ? null : parseVersion(new VersionCursor(data));
+    }
+
+    public static JVersionList.FileProperties fileProperties(String json) {
+        byte[] data = query(11, json);
+        if (data == null) return null;
+        VersionCursor c = new VersionCursor(data);
+        JVersionList.FileProperties p = new JVersionList.FileProperties();
+        p.id = c.nullable();
+        p.sha1 = c.nullable();
+        p.url = c.nullable();
+        p.size = c.longValue(0);
+        return p;
+    }
+
+    private static final class VersionCursor {
+        private final String[] fields;
+        private int index;
+
+        VersionCursor(byte[] data) {
+            fields = new String(data, StandardCharsets.UTF_8).split("\0");
+        }
+
+        String str() {
+            return index < fields.length ? fields[index++] : "";
+        }
+
+        String nullable() {
+            String value = str();
+            return value.isEmpty() ? null : value;
+        }
+
+        int intValue(int fallback) {
+            try {
+                String value = str();
+                return value.isEmpty() ? fallback : Integer.parseInt(value);
+            } catch (NumberFormatException e) {
+                return fallback;
+            }
+        }
+
+        long longValue(long fallback) {
+            try {
+                String value = str();
+                return value.isEmpty() ? fallback : Long.parseLong(value);
+            } catch (NumberFormatException e) {
+                return fallback;
+            }
+        }
+
+        boolean bool() {
+            return "1".equals(str());
+        }
+
+        String[] strings() {
+            int count = Math.max(0, intValue(0));
+            String[] out = new String[count];
+            for (int i = 0; i < count; i++) out[i] = str();
+            return out;
+        }
+
+        MoJsonRule[] rules() {
+            int count = Math.max(0, intValue(0));
+            MoJsonRule[] out = new MoJsonRule[count];
+            for (int i = 0; i < count; i++) {
+                MoJsonRule rule = new MoJsonRule();
+                rule.action = nullable();
+                MoJsonRule.OSDescriptor os = new MoJsonRule.OSDescriptor();
+                os.name = nullable();
+                os.version = nullable();
+                os.arch = nullable();
+                rule.os = (os.name == null && os.version == null && os.arch == null) ? null : os;
+                out[i] = rule;
+            }
+            return out;
+        }
+
+        Object[] args() {
+            int count = Math.max(0, intValue(0));
+            Object[] out = new Object[count];
+            for (int i = 0; i < count; i++) {
+                String tag = str();
+                if ("S".equals(tag)) {
+                    out[i] = str();
+                } else {
+                    JVersionList.Arguments.ArgValue value = new JVersionList.Arguments.ArgValue();
+                    value.rules = rules();
+                    value.value = nullable();
+                    String[] values = strings();
+                    value.values = values.length == 0 ? null : values;
+                    out[i] = value;
+                }
+            }
+            return out;
+        }
+
+        LibraryArtifact artifact() {
+            LibraryArtifact artifact = new LibraryArtifact();
+            artifact.sha1 = nullable();
+            artifact.size = intValue(-1);
+            artifact.url = nullable();
+            artifact.path = nullable();
+            return artifact;
+        }
+
+        Map<String, ClientInfo> downloads() {
+            int count = Math.max(0, intValue(0));
+            Map<String, ClientInfo> out = new HashMap<>();
+            for (int i = 0; i < count; i++) {
+                String key = str();
+                ClientInfo info = new ClientInfo();
+                info.sha1 = nullable();
+                info.size = intValue(-1);
+                info.url = nullable();
+                out.put(key, info);
+            }
+            return out;
+        }
+
+        JVersionList.LoggingConfig logging() {
+            String argument = str();
+            String type = str();
+            String id = str();
+            String sha1 = str();
+            String url = str();
+            long size = longValue(0);
+            if (argument.isEmpty() && type.isEmpty() && id.isEmpty()) return null;
+            JVersionList.LoggingConfig config = new JVersionList.LoggingConfig();
+            config.client = new JVersionList.LoggingConfig.LoggingClientConfig();
+            config.client.argument = argument.isEmpty() ? null : argument;
+            config.client.type = type.isEmpty() ? null : type;
+            JVersionList.FileProperties file = new JVersionList.FileProperties();
+            file.id = id.isEmpty() ? null : id;
+            file.sha1 = sha1.isEmpty() ? null : sha1;
+            file.url = url.isEmpty() ? null : url;
+            file.size = size;
+            config.client.file = file;
+            return config;
+        }
+
+        JVersionList.AssetIndex assetIndex() {
+            String id = str();
+            if (id.isEmpty()) return null;
+            JVersionList.AssetIndex index = new JVersionList.AssetIndex();
+            index.id = id;
+            index.sha1 = nullable();
+            index.url = nullable();
+            index.size = longValue(0);
+            index.totalSize = longValue(0);
+            return index;
+        }
+
+        JVersionList.JavaVersionInfo javaVersion() {
+            String component = str();
+            if (component.isEmpty()) return null;
+            JVersionList.JavaVersionInfo info = new JVersionList.JavaVersionInfo();
+            info.component = component;
+            info.majorVersion = intValue(0);
+            info.version = intValue(0);
+            return info;
+        }
+
+        DependentLibrary[] libraries() {
+            int count = Math.max(0, intValue(0));
+            DependentLibrary[] out = new DependentLibrary[count];
+            for (int i = 0; i < count; i++) {
+                DependentLibrary library = new DependentLibrary();
+                String name = str();
+                library.name = name.isEmpty() ? null : MavenName.parse(name);
+                LibraryArtifact artifact = artifact();
+                if (artifact.sha1 != null || artifact.url != null || artifact.path != null || artifact.size != -1) {
+                    library.downloads = new DependentLibrary.LibraryDownloads(artifact);
+                }
+                library.rules = rules();
+                int nativeCount = Math.max(0, intValue(0));
+                if (nativeCount > 0) {
+                    library.natives = new HashMap<>();
+                    for (int j = 0; j < nativeCount; j++) library.natives.put(str(), nullable());
+                }
+                int classifierCount = Math.max(0, intValue(0));
+                if (classifierCount > 0) {
+                    if (library.downloads == null) library.downloads = new DependentLibrary.LibraryDownloads(new LibraryArtifact());
+                    library.downloads.classifiers = new DependentLibrary.LibraryClassifierMap();
+                    for (int j = 0; j < classifierCount; j++) {
+                        String key = str();
+                        library.downloads.classifiers.put(key, artifact());
+                    }
+                }
+                String[] excluded = strings();
+                if (excluded.length > 0) {
+                    library.extract = new ExtractSettings();
+                    library.extract.exclude = new ArrayList<>();
+                    for (String item : excluded) library.extract.exclude.add(item);
+                }
+                out[i] = library;
+            }
+            return out;
+        }
+
+        HashMap<String, String> environment() {
+            int count = Math.max(0, intValue(0));
+            HashMap<String, String> out = new HashMap<>();
+            for (int i = 0; i < count; i++) out.put(str(), str());
+            return out;
+        }
+    }
+
+    private static JVersionList.Version parseVersion(VersionCursor c) {
+        JVersionList.Version v = new JVersionList.Version();
+        v.id = c.nullable();
+        v.type = c.str();
+        v.time = c.str();
+        v.releaseTime = c.str();
+        v.sha1 = c.nullable();
+        v.url = c.nullable();
+        v.size = c.longValue(0);
+        v.assets = c.nullable();
+        v.inheritsFrom = c.nullable();
+        v.mainClass = c.nullable();
+        v.minecraftArguments = c.nullable();
+        v.minimumLauncherVersion = c.intValue(0);
+        v.disableRendererChecks = c.bool();
+        v.javaVersion = c.javaVersion();
+        v.assetIndex = c.assetIndex();
+        Map<String, ClientInfo> downloads = c.downloads();
+        v.downloads = downloads.isEmpty() ? null : downloads;
+        v.logging = c.logging();
+        JVersionList.Arguments args = new JVersionList.Arguments();
+        args.game = c.args();
+        args.jvm = c.args();
+        v.arguments = args;
+        v.libraries = c.libraries();
+        HashMap<String, String> environment = c.environment();
+        v.environment = environment.isEmpty() ? null : environment;
+        return v;
     }
 
     static float[] motionSamples(int kind, float factor) {

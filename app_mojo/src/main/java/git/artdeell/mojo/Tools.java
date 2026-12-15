@@ -564,11 +564,11 @@ public final class Tools {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static JVersionList.Version getVersionInfo(String versionName, boolean skipInheriting) {
-        // Tahap 2: Rust yang membaca file versi dan melakukan merge inheritsFrom.
+        // Rust yang membaca file versi, melakukan merge inheritsFrom, dan membangun objeknya.
         try {
-            String canonical = RustCore.versionFile(
+            JVersionList.Version rustVersion = RustCore.versionFile(
                     DIR_HOME_VERSION + "/" + versionName + "/" + versionName + ".json", skipInheriting);
-            if (canonical != null) return GLOBAL_GSON.fromJson(canonical, JVersionList.Version.class);
+            if (rustVersion != null) return rustVersion;
         } catch (Exception ignored) {
             // Rust tidak tersedia / format tidak dikenal: pakai jalur lama di bawah.
         }

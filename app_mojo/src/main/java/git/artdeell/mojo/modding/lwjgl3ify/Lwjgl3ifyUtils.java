@@ -44,7 +44,8 @@ public class Lwjgl3ifyUtils {
                 throw new IOException("Failed to find relauncher version.json");
             versionContent = Tools.read(zipInputStream);
         }
-        JVersionList.FileProperties properties = Tools.GLOBAL_GSON.fromJson(versionContent, JVersionList.FileProperties.class);
+        JVersionList.FileProperties properties = git.artdeell.mojo.utils.RustCore.fileProperties(versionContent);
+        if (properties == null) properties = Tools.GLOBAL_GSON.fromJson(versionContent, JVersionList.FileProperties.class);
         if(properties == null || properties.id == null) return null;
         File versionFile = MoJsonDownloader.createGameJsonPath(properties.id);
         FileUtils.ensureParentDirectory(versionFile);
