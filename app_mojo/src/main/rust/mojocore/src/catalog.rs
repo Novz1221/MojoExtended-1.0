@@ -1,3 +1,5 @@
+use crate::contentmeta;
+use crate::maven;
 use crate::sha::{hash_file, Kind};
 use std::{
     collections::HashSet,
@@ -146,6 +148,145 @@ fn assets(input: &str) -> Option<Vec<u8>> {
     Some(result)
 }
 
+fn push_fields(fields: &[&str]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for field in fields {
+        out.extend_from_slice(field.as_bytes());
+        out.push(0);
+    }
+    out
+}
+
+/// op 4: validasi batch aset sebelum `assets()`. Status: 0 = ok, 1 = error sintaks,
+/// 2 = gagal internal (pemanggil boleh memakai jalur lama).
+fn assets_checked(input: &str) -> Vec<u8> {
+    let mut fields = input.split_terminator('\0');
+    let (Some(_base), Some(_hashed), Some(_mode)) = (fields.next(), fields.next(), fields.next()) else {
+        return vec![b'2'];
+    };
+    while let (Some(hash), Some(size), Some(name)) = (fields.next(), fields.next(), fields.next()) {
+        let label = if name.is_empty() { hash } else { name };
+        let valid = hash.len() == 40
+            && hash.bytes().all(|b| b.is_ascii_hexdigit())
+            && size.parse::<u64>().is_ok()
+            && !name.starts_with('/')
+            && Path::new(name)
+                .components()
+                .all(|c| matches!(c, Component::Normal(_)));
+        if !valid {
+            let mut out = vec![b'1'];
+            out.extend_from_slice(format!("Invalid asset: {label}").as_bytes());
+            return out;
+        }
+    }
+    match assets(input) {
+        Some(mut data) => {
+            let mut out = vec![b'0'];
+            out.append(&mut data);
+            out
+        }
+        None => vec![b'2'],
+    }
+}
+
+/// op 5: nama Maven. Mode `p` terima `name\0suffix\0ext`, mode `f` terima
+/// `provider\0module\0version\0extra\0suffix\0ext`.
+fn maven_query(input: &str) -> Option<Vec<u8>> {
+    let mut f = input.split('\0');
+    let mode = f.next()?;
+    let (name, suffix, ext) = if mode == "p" {
+        let name = maven::parse(f.next()?)?;
+        (name, f.next().unwrap_or("").to_string(), f.next().unwrap_or(".jar").to_string())
+    } else if mode == "f" {
+        let provider = f.next()?;
+        let module = f.next()?;
+        let version = f.next()?;
+        let extra = f.next()?;
+        (
+            maven::MavenName {
+                provider: provider.to_string(),
+                module: module.to_string(),
+                version: (!version.is_empty()).then(|| version.to_string()),
+                extra: (!extra.is_empty()).then(|| extra.to_string()),
+            },
+            f.next().unwrap_or("").to_string(),
+            f.next().unwrap_or(".jar").to_string(),
+        )
+    } else {
+        return None;
+    };
+    let suffix = (!suffix.is_empty()).then_some(suffix.as_str());
+    let path = maven::to_path(&name, suffix, &ext).unwrap_or_default();
+    let version = name.version.unwrap_or_default();
+    let extra = name.extra.unwrap_or_default();
+    Some(push_fields(&[name.provider.as_str(), name.module.as_str(), version.as_str(), extra.as_str(), path.as_str()]))
+}
+
+/// op 6: metadata mod/pack. `kind\0path\0name\0` → `title\0description\0icon\0`.
+fn content_query(input: &str) -> Option<Vec<u8>> {
+    let mut f = input.split('\0');
+    let kind = f.next()?.parse::<i32>().ok()?;
+    let path = Path::new(f.next()?);
+    let name = f.next()?;
+    let meta = contentmeta::read(kind, path, name).ok()?;
+    Some(push_fields(&[meta.title.as_str(), meta.description.as_str(), meta.icon_path.as_str()]))
+}
+
+/// op 7: parse indeks aset dengan serde_json, hitung base path, lalu jalankan pemeriksaan.
+/// `path\0index\0assetsPath\0obsoletePath\0mode\0` → `base\0rel\0remote\0size\0...`
+fn asset_index_query(input: &str) -> Option<Vec<u8>> {
+    let mut f = input.split('\0');
+    let (Some(path), Some(index), Some(assets), Some(obsolete), Some(mode)) =
+        (f.next(), f.next(), f.next(), f.next(), f.next())
+    else {
+        return None;
+    };
+    let data = fs::read(path).ok()?;
+    if data.len() > 16 * 1024 * 1024 {
+        return None;
+    }
+    let json: serde_json::Value = serde_json::from_slice(&data).ok()?;
+    let mapped = json.get("map_to_resources").and_then(serde_json::Value::as_bool).unwrap_or(false);
+    let virtual_ = json.get("virtual").and_then(serde_json::Value::as_bool).unwrap_or(false);
+    let base = if mapped {
+        obsolete.to_string()
+    } else if virtual_ {
+        assets.to_string()
+    } else {
+        format!("{assets}/objects")
+    };
+    let hashed = !virtual_ && !mapped;
+    let objects = json.get("objects")?.as_object()?;
+    let mut batch = String::new();
+    for field in [base.as_str(), if hashed { "1" } else { "0" }, mode] {
+        batch.push_str(field);
+        batch.push('\0');
+    }
+    for (name, value) in objects {
+        let hash = value.get("hash")?.as_str()?;
+        let size = value.get("size")?;
+        let size = match size {
+            serde_json::Value::String(s) => s.clone(),
+            _ => size.to_string(),
+        };
+        if hash.len() != 40
+            || !hash.bytes().all(|b| b.is_ascii_hexdigit())
+            || name.starts_with('/')
+            || !Path::new(name).components().all(|c| matches!(c, Component::Normal(_)))
+        {
+            return None;
+        }
+        for field in [hash, size.as_str(), name.as_str()] {
+            batch.push_str(field);
+            batch.push('\0');
+        }
+    }
+    let mut out = base.into_bytes();
+    out.push(0);
+    out.extend_from_slice(&assets(&batch)?);
+    Some(out)
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn mojo_catalog(
     op: i32,
@@ -166,6 +307,10 @@ pub unsafe extern "C" fn mojo_catalog(
             let (dir, base) = s.split_once('\0')?;
             installed(Path::new(dir), base).map(|found| vec![u8::from(found)])
         }
+        4 => Some(assets_checked(s)),
+        5 => maven_query(s),
+        6 => content_query(s),
+        7 => asset_index_query(s),
         _ => None,
     });
     let Some(bytes) = result else {

@@ -8,6 +8,8 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
 
+import git.artdeell.mojo.utils.RustCore;
+
 public class MavenName {
     public final String provider;
     public final String module;
@@ -30,6 +32,16 @@ public class MavenName {
     }
 
     public static MavenName parse(String name) {
+        String[] nativeFields = RustCore.mavenFromName(name, null, ".jar");
+        if (nativeFields != null && nativeFields.length >= 5) {
+            String version = nativeFields[2].isEmpty() ? null : nativeFields[2];
+            String extra = nativeFields[3].isEmpty() ? null : nativeFields[3];
+            return new MavenName(nativeFields[0], nativeFields[1], version, extra);
+        }
+        return parseJava(name);
+    }
+
+    private static MavenName parseJava(String name) {
         String[] components = new String[4];
         int start = 0;
         int end = name.indexOf(':');
@@ -68,6 +80,16 @@ public class MavenName {
      * @return the resulting path
      */
     public String toPath(String suffix, @NotNull String fileExtension) {
+        String[] nativeFields = RustCore.mavenFromParts(provider, module, version, extra, suffix, fileExtension);
+        if (nativeFields != null && nativeFields.length >= 5 && !nativeFields[4].isEmpty()) {
+            String path = nativeFields[4];
+            Log.i("MojoLauncher", "Path:" + path);
+            return path;
+        }
+        return toPathJava(suffix, fileExtension);
+    }
+
+    private String toPathJava(String suffix, @NotNull String fileExtension) {
         int moduleNameLen = module.length();
         int versionLen = version.length();
         int suffixLen = suffix != null ? 1 + suffix.length() : 0;

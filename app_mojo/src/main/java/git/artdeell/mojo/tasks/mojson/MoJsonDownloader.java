@@ -266,7 +266,7 @@ public class MoJsonDownloader extends Downloader {
         return targetFile;
     }
 
-    private JAssets downloadAssetsIndex(JVersionList.Version verInfo) throws IOException, PresentableException {
+    private File downloadAssetsIndex(JVersionList.Version verInfo) throws IOException, PresentableException {
         JVersionList.AssetIndex assetIndex = verInfo.assetIndex;
         if(assetIndex == null || verInfo.assets == null) return null;
         File targetFile = new File(Tools.ASSETS_PATH, "indexes"+ File.separator + verInfo.assets + ".json");
@@ -276,7 +276,22 @@ public class MoJsonDownloader extends Downloader {
                     R.string.newdl_downloading_metadata, targetFile.getName());
             DownloadMirror.downloadFileMirrored(DownloadMirror.DOWNLOAD_CLASS_METADATA, assetIndex.url, targetFile);
         });
-        return checkedParseJson(targetFile, JAssets.class);
+        return targetFile;
+    }
+
+    private static String assetVerifyMode() {
+        if(!LauncherPreferences.PREF_VERIFY_FILES) return "exists";
+        return LauncherPreferences.PREF_RAPID_START ? "size" : "sha1";
+    }
+
+    private void schedulePendingAssets(String[] pending) throws PresentableException {
+        if (pending == null || pending.length < 1) return;
+        File basePath = new File(pending[0]);
+        for (int i = 1; i + 2 < pending.length; i += 3) {
+            String remote = pending[i + 1];
+            scheduleDownload(new File(basePath, pending[i]), false, DownloadMirror.DOWNLOAD_CLASS_ASSETS,
+                    MC_RES + remote, remote.substring(3), Long.parseLong(pending[i + 2]));
+        }
     }
     
     private ClientInfo getClientInfo(JVersionList.Version verInfo) {
@@ -309,8 +324,17 @@ public class MoJsonDownloader extends Downloader {
             throw new PresentableException(R.string.mjdl_disk_error_title, R.string.mjdl_disk_error_subtitle_2);
         }
 
-        JAssets assets = downloadAssetsIndex(verInfo);
-        if(assets != null) scheduleAssetDownloads(assets, verInfo.assets);
+        File assetIndexFile = downloadAssetsIndex(verInfo);
+        if(assetIndexFile != null) {
+            String[] pending = git.artdeell.mojo.utils.RustCore.pendingAssetsFromIndex(
+                    assetIndexFile, verInfo.assets, Tools.ASSETS_PATH,
+                    Tools.OBSOLETE_RESOURCES_PATH, assetVerifyMode());
+            if(pending != null) {
+                schedulePendingAssets(pending);
+            } else {
+                scheduleAssetDownloads(checkedParseJson(assetIndexFile, JAssets.class), verInfo.assets);
+            }
+        }
 
         ClientInfo clientInfo = getClientInfo(verInfo);
         if(clientInfo != null) scheduleGameJarDownload(clientInfo, versionName);
@@ -466,30 +490,26 @@ public class MoJsonDownloader extends Downloader {
         StringBuilder batch = RustCore.available ? new StringBuilder() : null;
         if (batch != null) {
             batch.append(basePath.getAbsolutePath()).append('\0').append(hashed ? '1' : '0').append('\0')
-                    .append(!LauncherPreferences.PREF_VERIFY_FILES ? "exists" :
-                            LauncherPreferences.PREF_RAPID_START ? "size" : "sha1").append('\0');
+                    .append(assetVerifyMode()).append('\0');
         }
         for (Map.Entry<String, JAssetInfo> asset : assetObjects) {
             JAssetInfo info = asset.getValue();
             if (info == null) continue;
             String name = hashed ? "" : asset.getKey();
-            if (info.hash == null || info.hash.length() != 40 || info.hash.indexOf('\0') >= 0 ||
-                    (!hashed && (name.isEmpty() || name.startsWith("/") || name.indexOf('\0') >= 0 ||
-                            ("/" + name + "/").contains("/../")))) {
-                genericSyntaxException("Invalid asset: " + asset.getKey());
-            }
             if (batch != null) batch.append(info.hash).append('\0').append(info.size).append('\0').append(name).append('\0');
         }
         if (batch != null) {
-            String[] pending = RustCore.pendingAssets(batch.toString());
-            if (pending != null) {
-                for (int i = 0; i < pending.length; i += 3) {
-                    String remote = pending[i + 1];
-                    scheduleDownload(new File(basePath, pending[i]), false, DownloadMirror.DOWNLOAD_CLASS_ASSETS,
-                            MC_RES + remote, remote.substring(3), Long.parseLong(pending[i + 2]));
+            RustCore.PendingAssets checked = RustCore.pendingAssetsChecked(batch.toString());
+            if (checked.ok) {
+                for (int i = 0; i < checked.records.length; i += 3) {
+                    String remote = checked.records[i + 1];
+                    scheduleDownload(new File(basePath, checked.records[i]), false,
+                            DownloadMirror.DOWNLOAD_CLASS_ASSETS,
+                            MC_RES + remote, remote.substring(3), Long.parseLong(checked.records[i + 2]));
                 }
                 return;
             }
+            if (!checked.fallback) genericSyntaxException(checked.error);
         }
 
         if(hashed) preCreateAssetDirs(basePath);

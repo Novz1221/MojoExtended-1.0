@@ -204,6 +204,63 @@ fn out_sink_write(out: &mut Out, data: &[u8]) -> bool {
     out.write_stored(data)
 }
 
+/// Baca satu entri kecil ke memori. Dipakai pembaca metadata mod/pack.
+pub fn read_entry(zip: &Path, wanted: &str) -> Result<Option<Vec<u8>>, Fail> {
+    let mut f = File::open(zip).map_err(|e| Fail::Error(format!("{}: {}", zip.display(), e)))?;
+    let entries = read_entries(&mut f)?;
+    let wanted = wanted.trim_start_matches('/').replace('\\', "/");
+    let Some(e) = entries.iter().find(|e| e.name.trim_start_matches('/') == wanted) else {
+        return Ok(None);
+    };
+    if e.usize_ > 4 * 1024 * 1024 {
+        return Err(Fail::Error("entri zip terlalu besar".into()));
+    }
+    f.seek(SeekFrom::Start(e.offset)).map_err(|e| Fail::Error(e.to_string()))?;
+    let mut lh = [0u8; 30];
+    f.read_exact(&mut lh).map_err(|e| Fail::Error(e.to_string()))?;
+    if &lh[..4] != b"PK\x03\x04" {
+        return Err(Fail::Error(format!("header lokal rusak: {}", e.name)));
+    }
+    let data_off = e.offset + 30 + u16le(&lh, 26).unwrap_or(0) as u64 + u16le(&lh, 28).unwrap_or(0) as u64;
+    f.seek(SeekFrom::Start(data_off)).map_err(|e| Fail::Error(e.to_string()))?;
+    let src = f.take(e.csize);
+
+    let mut out = Vec::with_capacity(e.usize_ as usize);
+    let total;
+    {
+        let mut sink = |c: &[u8]| {
+            out.extend_from_slice(c);
+            true
+        };
+        let mut o = Out::new(&mut sink, e.usize_);
+        match e.method {
+            0 => {
+                let mut src = src;
+                let mut buf = [0u8; 64 * 1024];
+                loop {
+                    let n = src.read(&mut buf).map_err(|e| Fail::Error(e.to_string()))?;
+                    if n == 0 || !o.write_stored(&buf[..n]) { break; }
+                }
+                let _ = o.flush();
+            }
+            8 => {
+                if inflate(src, &mut o).is_none() {
+                    return Err(Fail::Error(format!("data zip rusak: {}", e.name)));
+                }
+            }
+            m => return Err(Fail::Unsupported(format!("metode kompresi {}", m))),
+        }
+        total = o.total;
+    }
+    if total != e.usize_ {
+        return Err(Fail::Error(format!("ukuran tidak cocok: {}", e.name)));
+    }
+    if crc32_update(0, &out) != e.crc {
+        return Err(Fail::Error(format!("CRC tidak cocok: {}", e.name)));
+    }
+    Ok(Some(out))
+}
+
 /// Ekstrak semua entri file yang namanya diawali `prefix` ke `dest` (awalan dibuang).
 pub fn extract(zip: &Path, prefix: &str, dest: &Path) -> Result<usize, Fail> {
     let mut f = File::open(zip).map_err(|e| Fail::Error(format!("{}: {}", zip.display(), e)))?;

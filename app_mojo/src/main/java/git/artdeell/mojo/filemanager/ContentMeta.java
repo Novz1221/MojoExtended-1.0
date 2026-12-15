@@ -31,6 +31,26 @@ final class ContentMeta {
     static ContentMeta read(int type, ContentFiles.Entry entry) {
         ContentMeta meta = new ContentMeta();
         meta.title = entry.name().replaceAll("(?i)\\.(jar|zip)$", "");
+
+        String[] nativeMeta = git.artdeell.mojo.utils.RustCore.contentMeta(entry.file, type, entry.name());
+        if (nativeMeta != null && nativeMeta.length >= 3 && !nativeMeta[0].isEmpty()) {
+            meta.title = nativeMeta[0];
+            meta.description = nativeMeta[1];
+            if (!nativeMeta[2].isEmpty()) {
+                try {
+                    if (entry.file.isDirectory()) meta.icon = image(new File(entry.file, nativeMeta[2]));
+                    else try (ZipFile zip = new ZipFile(entry.file)) {
+                        meta.icon = image(zip, nativeMeta[2]);
+                    }
+                } catch (Exception ignored) {
+                    // Ikon rusak tidak boleh menggagalkan daftar konten.
+                }
+            }
+            meta.description = meta.description.replaceAll("§.", "").replaceAll("\\s+", " ").trim();
+            if (meta.description.isEmpty()) meta.description = entry.name();
+            return meta;
+        }
+
         try {
             if (type == ContentFiles.WORLDS) meta.readWorld(entry.file);
             else if (entry.file.isDirectory()) meta.readFolderPack(entry.file);

@@ -9,6 +9,8 @@ use std::sync::atomic::{AtomicPtr, Ordering};
 use std::sync::Mutex;
 
 static LOG: Mutex<Option<File>> = Mutex::new(None);
+static RING: Mutex<Vec<u8>> = Mutex::new(Vec::new());
+const RING_LIMIT: usize = 64 * 1024;
 static LISTENER_LOCK: Mutex<()> = Mutex::new(());
 static LISTENER: AtomicPtr<std::ffi::c_void> = AtomicPtr::new(std::ptr::null_mut());
 static ON_EVENT: AtomicPtr<std::ffi::c_void> = AtomicPtr::new(std::ptr::null_mut());
@@ -24,6 +26,24 @@ fn record_buffer(buf: &[u8]) {
     }
 }
 
+fn ring_push(bytes: &[u8]) {
+    if let Ok(mut ring) = RING.lock() {
+        ring.extend_from_slice(bytes);
+        if ring.len() > RING_LIMIT {
+            let drop = ring.len() - RING_LIMIT;
+            ring.drain(..drop);
+        }
+    }
+}
+
+fn ring_push_line(bytes: &[u8]) {
+    let line = bytes.strip_suffix(b"\n").unwrap_or(bytes);
+    let mut record = Vec::with_capacity(line.len() + 1);
+    record.extend_from_slice(line);
+    record.push(b'\n');
+    ring_push(&record);
+}
+
 // Keep the Java listener alive while the overlay can be closed on another thread.
 unsafe fn listener_ref(env: Env) -> jobject {
     if LISTENER.load(Ordering::Acquire).is_null() {
@@ -35,6 +55,7 @@ unsafe fn listener_ref(env: Env) -> jobject {
 
 unsafe fn publish(env: Env, bytes: &[u8], chars: &mut Vec<u16>) {
     record_buffer(bytes);
+    ring_push_line(bytes);
     let listener = listener_ref(env);
     if listener.is_null() { return; }
     let text = bytes.strip_suffix(b"\n").unwrap_or(bytes);
@@ -179,11 +200,19 @@ pub unsafe extern "C" fn Java_git_artdeell_mojo_Logger_appendToLog(env: Env, _c:
     release_string_utf_chars(env, text, p);
     v.push(b'\n');
     record_buffer(&v);
+    ring_push(&v);
     let listener = listener_ref(env);
     if !listener.is_null() {
         call_void_method_1(env, listener, ON_EVENT.load(Ordering::Acquire), text);
         delete_local_ref(env, listener);
     }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn Java_git_artdeell_mojo_Logger_nativeLogSnapshot(env: Env, _c: jclass) -> jstring {
+    let data = RING.lock().map(|ring| ring.clone()).unwrap_or_default();
+    let chars: Vec<u16> = String::from_utf8_lossy(&data).encode_utf16().collect();
+    new_string_utf16(env, &chars)
 }
 
 #[no_mangle]
@@ -199,6 +228,18 @@ pub unsafe extern "C" fn Java_git_artdeell_mojo_Logger_setLogListener(env: Env, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ring_keeps_last_lines() {
+        *RING.lock().unwrap() = Vec::new();
+        ring_push_line(b"first\n");
+        ring_push_line(b"second");
+        assert_eq!(String::from_utf8_lossy(&RING.lock().unwrap()), "first\nsecond\n");
+        ring_push(&vec![b'x'; RING_LIMIT]);
+        let ring = RING.lock().unwrap();
+        assert_eq!(ring.len(), RING_LIMIT);
+        assert!(!ring.starts_with(b"first"));
+    }
 
     #[test]
     fn split_records_and_filter() {

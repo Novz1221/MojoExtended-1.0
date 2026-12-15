@@ -62,11 +62,8 @@ public class LoggerView extends ConstraintLayout {
                     }else{
                         mLogTextView.setText("");
                         Logger.setLogListener(null); // Makes the JNI code be able to skip expensive logger callbacks
-                        synchronized (pending) {
-                            pending.setLength(0);
-                            removeCallbacks(renderLog);
-                            scheduled = false;
-                        }
+                        removeCallbacks(renderLog);
+                        scheduled = false;
                     }
                 });
         mLogToggle.setChecked(false);
@@ -93,32 +90,19 @@ public class LoggerView extends ConstraintLayout {
         mLogListener = this::queueLog;
     }
 
-    private static final int MAX_CHARS = 64 * 1024;
-    private final StringBuilder pending = new StringBuilder();
     private boolean scheduled;
 
     private void queueLog(String text) {
-        synchronized (pending) {
-            pending.append(text).append('\n');
-            if (pending.length() > MAX_CHARS) pending.delete(0, pending.length() - MAX_CHARS);
-            if (!scheduled) scheduled = postDelayed(renderLog, 100);
-        }
+        // Buffer melingkar ada di logger.rs; Java hanya menjadwalkan pembacaan snapshot.
+        if (!scheduled) scheduled = postDelayed(renderLog, 100);
     }
 
     private final Runnable renderLog = () -> {
-        String batch;
-        synchronized (pending) {
-            scheduled = false;
-            batch = pending.toString();
-            pending.setLength(0);
-        }
+        scheduled = false;
         if (mLogTextView.getVisibility() != VISIBLE) return;
-        int excess = mLogTextView.length() + batch.length() - MAX_CHARS;
-        if (excess > 0) {
-            CharSequence old = mLogTextView.getText();
-            mLogTextView.setText(old.subSequence(Math.max(excess, old.length() / 2), old.length()));
-        }
-        mLogTextView.append(batch);
+        String snapshot = Logger.logSnapshot();
+        if (snapshot == null) return;
+        mLogTextView.setText(snapshot);
         if (mScrollView.isKeepFocusing()) mScrollView.fullScroll(View.FOCUS_DOWN);
     };
 

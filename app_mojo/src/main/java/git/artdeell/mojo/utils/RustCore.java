@@ -91,6 +91,60 @@ public final class RustCore {
         return records(2, index);
     }
 
+    /** Hasil validasi aset oleh Rust. `fallback` berarti pemanggil memakai jalur Java lama. */
+    public static final class PendingAssets {
+        public final boolean ok;
+        public final boolean fallback;
+        public final String error;
+        public final String[] records;
+
+        private PendingAssets(boolean ok, boolean fallback, String error, String[] records) {
+            this.ok = ok;
+            this.fallback = fallback;
+            this.error = error;
+            this.records = records;
+        }
+    }
+
+    public static PendingAssets pendingAssetsChecked(String index) {
+        byte[] data = query(4, index);
+        if (data == null || data.length == 0) return new PendingAssets(false, true, null, null);
+        if (data[0] == '2') return new PendingAssets(false, true, null, null);
+        if (data[0] == '1') {
+            String error = new String(data, 1, data.length - 1, StandardCharsets.UTF_8);
+            return new PendingAssets(false, false, error, null);
+        }
+        String[] records = data.length == 1 ? new String[0]
+                : new String(data, 1, data.length - 1, StandardCharsets.UTF_8).split("\0");
+        return new PendingAssets(true, false, null, records);
+    }
+
+    /** Parsing + validasi indeks aset langsung dari file JSON. */
+    public static String[] pendingAssetsFromIndex(File index, String name, String assetsPath,
+                                                  String obsoletePath, String mode) {
+        String input = index.getAbsolutePath() + '\0' + name + '\0' + assetsPath + '\0'
+                + obsoletePath + '\0' + mode;
+        return records(7, input);
+    }
+
+    /** `provider\0module\0version\0extra\0path\0`, path kosong kalau versi null. */
+    public static String[] mavenFromName(String name, String suffix, String extension) {
+        return records(5, "p\0" + name + '\0' + (suffix == null ? "" : suffix) + '\0'
+                + (extension == null ? ".jar" : extension));
+    }
+
+    public static String[] mavenFromParts(String provider, String module, String version, String extra,
+                                          String suffix, String extension) {
+        return records(5, "f\0" + provider + '\0' + module + '\0' + (version == null ? "" : version) + '\0'
+                + (extra == null ? "" : extra) + '\0' + (suffix == null ? "" : suffix) + '\0'
+                + (extension == null ? ".jar" : extension));
+    }
+
+    /** `title\0description\0iconPath\0`. Null kalau Rust tidak menangani formatnya. */
+    public static String[] contentMeta(File file, int kind, String name) {
+        return records(6, kind + "\0" + file.getAbsolutePath() + '\0' + name);
+    }
+
     static float[] motionSamples(int kind, float factor) {
         if (!available) return null;
         try {

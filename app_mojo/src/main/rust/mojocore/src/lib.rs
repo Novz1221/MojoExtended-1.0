@@ -10,6 +10,8 @@ mod download;
 mod catalog;
 mod transfer;
 mod motion;
+mod maven;
+mod contentmeta;
 mod touch;
 mod gyro;
 mod pacing;

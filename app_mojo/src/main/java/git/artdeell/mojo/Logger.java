@@ -17,6 +17,17 @@ public class Logger {
     /** Runs on the log worker until the Android logcat process exits. */
     public static native void captureLogcat() throws java.io.IOException;
 
+    /** Ring buffer 64 KB dari sisi native; null kalau pustaka Rust tidak tersedia. */
+    public static String logSnapshot() {
+        try {
+            return nativeLogSnapshot();
+        } catch (UnsatisfiedLinkError olderLibrary) {
+            return null;
+        }
+    }
+
+    private static native String nativeLogSnapshot();
+
     /** Small listener for anything listening to the log */
     @Keep
     public interface eventLogListener {
