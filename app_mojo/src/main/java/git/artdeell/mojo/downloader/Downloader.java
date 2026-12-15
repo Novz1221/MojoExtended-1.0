@@ -168,13 +168,17 @@ public class Downloader {
         }
     }
 
-    private static HttpURLConnection openConnection(URL url) throws IOException {
+    static HttpURLConnection openConnection(URL url) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         connection.setReadTimeout(10000);
         connection.setRequestProperty("User-Agent", DownloadUtils.USER_AGENT);
         connection.setDoInput(true);
         connection.setDoOutput(false);
         return connection;
+    }
+
+    void recordTraffic(int bytes) {
+        mInternetUsageCounter.getAndAdd(bytes);
     }
 
     protected void downloadToStream(HttpURLConnection connection, OutputStream outputStream, BytesCopiedListener listener) throws IOException {

@@ -5,8 +5,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
-import android.view.animation.DecelerateInterpolator;
-import android.view.animation.OvershootInterpolator;
 import android.widget.AbsListView;
 import android.widget.Button;
 import android.widget.CompoundButton;
@@ -116,13 +114,13 @@ public final class Fluid {
             case MotionEvent.ACTION_DOWN:
                 view.animate().cancel();
                 view.animate().scaleX(0.94f).scaleY(0.94f).setDuration(110)
-                        .setInterpolator(new DecelerateInterpolator()).start();
+                        .setInterpolator(Motion.decelerate(1f)).start();
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 view.animate().cancel();
                 view.animate().scaleX(1f).scaleY(1f).setDuration(380)
-                        .setInterpolator(new OvershootInterpolator(2.4f)).start();
+                        .setInterpolator(Motion.bounce(2.4f)).start();
                 break;
             default:
                 break;
@@ -145,7 +143,7 @@ public final class Fluid {
         view.setScaleY(0.93f);
         view.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
                 .setStartDelay(Math.min(index, 10) * 60L).setDuration(480)
-                .setInterpolator(new OvershootInterpolator(0.9f)).start();
+                .setInterpolator(Motion.bounce(0.9f)).start();
     }
 
     public static void stagger(View... views) {
@@ -168,7 +166,7 @@ public final class Fluid {
         view.setAlpha(0f);
         view.setTranslationY(shift);
         view.animate().alpha(1f).translationY(0f).setStartDelay(Math.min(position, 8) * 35L)
-                .setDuration(420).setInterpolator(new DecelerateInterpolator(2f)).start();
+                .setDuration(420).setInterpolator(Motion.decelerate(2f)).start();
     }
 
     /**
@@ -188,7 +186,7 @@ public final class Fluid {
         view.setScaleX(0.78f);
         view.setScaleY(0.78f);
         view.animate().scaleX(1f).scaleY(1f).setDuration(420)
-                .setInterpolator(new OvershootInterpolator(3f)).start();
+                .setInterpolator(Motion.bounce(3f)).start();
     }
 
     /** Fades a view in or out and updates its visibility around the animation. */

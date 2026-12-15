@@ -22,7 +22,7 @@ pub unsafe extern "C" fn mojo_long_hash(input: *const u8, len: usize, out: *mut 
     *out.add(key.len()) = 0;
 }
 
-fn decode_sha1(hex: &[u8; 40]) -> Option<[u8; 20]> {
+pub(crate) fn decode_sha1(hex: &[u8; 40]) -> Option<[u8; 20]> {
     let mut digest = [0; 20];
     for (byte, pair) in digest.iter_mut().zip(hex.chunks_exact(2)) {
         let high = (pair[0] as char).to_digit(16)?;

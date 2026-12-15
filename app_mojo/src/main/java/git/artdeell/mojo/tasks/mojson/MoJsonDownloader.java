@@ -25,6 +25,7 @@ import git.artdeell.mojo.downloader.VerificationException;
 import git.artdeell.mojo.tasks.mojson.mirrors.DownloadMirror;
 import git.artdeell.mojo.tasks.mojson.mirrors.MirrorTamperedException;
 import git.artdeell.mojo.prefs.LauncherPreferences;
+import git.artdeell.mojo.utils.RustCore;
 import git.artdeell.mojo.tasks.NativesExtractor;
 import git.artdeell.mojo.utils.DownloadUtils;
 import git.artdeell.mojo.utils.FileUtils;
@@ -462,6 +463,35 @@ public class MoJsonDownloader extends Downloader {
         File basePath = getAssetsBasePath(assets, indexName);
         boolean hashed = !assets.virtual && !assets.mapToResources;
 
+        StringBuilder batch = RustCore.available ? new StringBuilder() : null;
+        if (batch != null) {
+            batch.append(basePath.getAbsolutePath()).append('\0').append(hashed ? '1' : '0').append('\0')
+                    .append(!LauncherPreferences.PREF_VERIFY_FILES ? "exists" :
+                            LauncherPreferences.PREF_RAPID_START ? "size" : "sha1").append('\0');
+        }
+        for (Map.Entry<String, JAssetInfo> asset : assetObjects) {
+            JAssetInfo info = asset.getValue();
+            if (info == null) continue;
+            String name = hashed ? "" : asset.getKey();
+            if (info.hash == null || info.hash.length() != 40 || info.hash.indexOf('\0') >= 0 ||
+                    (!hashed && (name.isEmpty() || name.startsWith("/") || name.indexOf('\0') >= 0 ||
+                            ("/" + name + "/").contains("/../")))) {
+                genericSyntaxException("Invalid asset: " + asset.getKey());
+            }
+            if (batch != null) batch.append(info.hash).append('\0').append(info.size).append('\0').append(name).append('\0');
+        }
+        if (batch != null) {
+            String[] pending = RustCore.pendingAssets(batch.toString());
+            if (pending != null) {
+                for (int i = 0; i < pending.length; i += 3) {
+                    String remote = pending[i + 1];
+                    scheduleDownload(new File(basePath, pending[i]), false, DownloadMirror.DOWNLOAD_CLASS_ASSETS,
+                            MC_RES + remote, remote.substring(3), Long.parseLong(pending[i + 2]));
+                }
+                return;
+            }
+        }
+
         if(hashed) preCreateAssetDirs(basePath);
 
         Set<String> hashedAssets = new HashSet<>((int) Math.ceil(assetObjects.size() / 0.75f) + 1);
@@ -471,6 +501,7 @@ public class MoJsonDownloader extends Downloader {
             if(assetInfo == null) {
                 continue;
             }
+            if (!assetInfo.hash.matches("[a-fA-F0-9]{40}")) genericSyntaxException("Invalid asset hash");
 
             String hashedPath = new StringBuilder(3 + assetInfo.hash.length())
                     .append(assetInfo.hash.substring(0, 2))

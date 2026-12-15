@@ -3,6 +3,11 @@ package git.artdeell.mojo.downloader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import androidx.annotation.Keep;
+import git.artdeell.mojo.prefs.LauncherPreferences;
+import git.artdeell.mojo.utils.RustCore;
 
 import git.artdeell.mojo.utils.HashUtils;
 
@@ -17,9 +22,71 @@ public class DownloadFileTask extends DownloaderTask implements BytesCopiedListe
 
     @Override
     protected void performTask() throws IOException {
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
+        int status;
+        try {
+            status = RustCore.download(mPartFile, mMetadata.path, mMetadata.size,
+                    LauncherPreferences.PREF_VERIFY_FILES ? mMetadata.sha1Hash : null, this);
+        } finally {
+            disconnect();
+        }
+        if (status == 0) {
+            if (mMetadata.size >= 0) mDownloader.addSize(mMetadata.size - mBytesDownloaded);
+            mDownloader.fileComplete();
+            return;
+        }
+        if (status == -2) throw new InterruptedIOException();
+        if (status == -1 && networkError != null) throw networkError;
+        if (status == -5) throw new VerificationException("Failed to verify " + mMetadata.path);
+        if (status < 0) throw new IOException("Failed to download " + mMetadata.path + " (" + status + ")");
         tryDownload(0, true);
         movePartFile();
         mDownloader.submitFileForRecheck(mMetadata);
+    }
+
+    private HttpURLConnection connection;
+    private InputStream stream;
+    private IOException networkError;
+
+    private void disconnect() {
+        if (stream != null) {
+            try { stream.close(); } catch (IOException ignored) {}
+            stream = null;
+        }
+        if (connection != null) connection.disconnect();
+        connection = null;
+    }
+
+    // Callback sinkron dari transfer.rs. -1 membaca data, offset lain memulai permintaan.
+    @Keep
+    private int exchange(long offset, byte[] chunk) {
+        if (Thread.currentThread().isInterrupted()) return -2;
+        try {
+            if (offset >= 0) {
+                disconnect();
+                mDownloader.addSize(offset - mBytesDownloaded);
+                mBytesDownloaded = offset;
+                connection = Downloader.openConnection(mMetadata.url);
+                connection.setConnectTimeout(10000);
+                connection.setRequestProperty("Accept-Encoding", "identity");
+                if (offset > 0) connection.setRequestProperty("Range", "bytes=" + offset + "-");
+                int code = connection.getResponseCode();
+                if (offset > 0) {
+                    String range = connection.getHeaderField("Content-Range");
+                    if (code != 206 || range == null || !range.startsWith("bytes " + offset + "-")) return -3;
+                } else if (code != 200) throw new IOException("HTTP " + code + " for " + mMetadata.path);
+                stream = connection.getInputStream();
+                return 0;
+            }
+            int count = stream.read(chunk);
+            if (count < 0) return 0;
+            onBytesCopied(count);
+            mDownloader.recordTraffic(count);
+            return count;
+        } catch (IOException e) {
+            networkError = new IOException("Download failed for " + mMetadata.path, e);
+            return Thread.currentThread().isInterrupted() ? -2 : -1;
+        }
     }
 
     private void performRetry(int attempt, boolean rangeAllowed) throws IOException{

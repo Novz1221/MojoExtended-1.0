@@ -97,7 +97,7 @@ if(RUST_OK)
     add_library(mojocore SHARED mojocore_jni.c mojort_abi.c)
     add_dependencies(mojocore mojocore_rust)
     # staticlib yang sama juga berisi loader (butuh glue ABI dan mojoexec), jadi ikut ditautkan
-    target_link_libraries(mojocore PRIVATE mojocore_rs log dl mojoexec)
+    target_link_libraries(mojocore PRIVATE mojocore_rs log dl m mojoexec)
 
     # crate terpisah untuk AWT: JNI_OnLoad-nya tidak boleh ikut masuk ke libmojort
     set(MOJOAWT_DIR "${MOJO_ROOT}/app_mojo/src/main/rust/mojoawt")
@@ -132,7 +132,7 @@ if(RUST_OK AND NOT MOJO_C_NATIVE)
     add_dependencies(mojort mojocore_rust)
     target_link_libraries(mojort PRIVATE
             -Wl,--whole-archive mojocore_rs -Wl,--no-whole-archive
-            log dl mojoexec)
+            log dl m mojoexec)
     message(STATUS "libmojort: versi Rust")
 else()
     add_library(mojort SHARED

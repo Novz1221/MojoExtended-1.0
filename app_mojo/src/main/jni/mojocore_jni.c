@@ -4,6 +4,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+extern uint8_t *mojo_catalog(int32_t op, const uint8_t *data, size_t len, size_t *out_len);
+extern void mojo_motion(int32_t kind, float factor, float *out, size_t count);
+typedef int32_t (*exchange_fn)(void *, int64_t, uint8_t *, size_t);
+extern int32_t mojo_transfer(const uint8_t *data, size_t len, int64_t size, void *ctx, exchange_fn exchange);
+
 extern int32_t mojo_hash_file(const uint8_t *path, size_t len, int32_t kind, uint8_t *out);
 extern void mojo_long_hash(const uint8_t *input, size_t len, char out[28]);
 extern int32_t mojo_verify_sha1(const uint8_t *path, size_t len, const uint8_t hex[40]);
@@ -19,6 +24,67 @@ extern void mojo_ui_set_style(size_t h, uint32_t track, uint32_t thumb, int32_t 
 extern int32_t mojo_render_circle(int32_t size, uint32_t argb, uint32_t *out);
 extern uint8_t *mojo_zip_extract(const uint8_t *zip, size_t zip_len, const uint8_t *prefix, size_t prefix_len,
                                  const uint8_t *dest, size_t dest_len, int32_t *out_status, size_t *out_len);
+
+JNIEXPORT jbyteArray JNICALL
+Java_git_artdeell_mojo_utils_RustCore_catalog(JNIEnv *env, jclass cls, jint op, jbyteArray data) {
+    jsize n = (*env)->GetArrayLength(env, data);
+    jbyte *p = (*env)->GetByteArrayElements(env, data, NULL);
+    if (!p) return NULL;
+    size_t len = 0;
+    uint8_t *out = mojo_catalog(op, (const uint8_t *)p, n, &len);
+    (*env)->ReleaseByteArrayElements(env, data, p, JNI_ABORT);
+    if (!out) return NULL;
+    jbyteArray result = len <= INT32_MAX ? (*env)->NewByteArray(env, (jsize)len) : NULL;
+    if (result && len) (*env)->SetByteArrayRegion(env, result, 0, len, (const jbyte *)out);
+    mojo_free(out, len);
+    return result;
+}
+
+JNIEXPORT jfloatArray JNICALL
+Java_git_artdeell_mojo_utils_RustCore_motion(JNIEnv *env, jclass cls, jint kind, jfloat factor) {
+    jfloat samples[257];
+    mojo_motion(kind, factor, samples, 257);
+    jfloatArray result = (*env)->NewFloatArray(env, 257);
+    if (result) (*env)->SetFloatArrayRegion(env, result, 0, 257, samples);
+    return result;
+}
+
+typedef struct {
+    JNIEnv *env;
+    jobject transport;
+    jmethodID exchange;
+    jbyteArray chunk;
+} transfer_context;
+
+static int32_t exchange_chunk(void *context, int64_t offset, uint8_t *out, size_t cap) {
+    transfer_context *ctx = context;
+    JNIEnv *env = ctx->env;
+    jint n = (*env)->CallIntMethod(env, ctx->transport, ctx->exchange, (jlong)offset, ctx->chunk);
+    if ((*env)->ExceptionCheck(env)) return -2;
+    if (n > 0) {
+        if ((size_t)n > cap || n > 65536) return -2;
+        (*env)->GetByteArrayRegion(env, ctx->chunk, 0, n, (jbyte *)out);
+        if ((*env)->ExceptionCheck(env)) return -2;
+    }
+    return n;
+}
+
+JNIEXPORT jint JNICALL
+Java_git_artdeell_mojo_utils_RustCore_transfer(JNIEnv *env, jclass cls, jbyteArray data, jlong size, jobject transport) {
+    jclass type = (*env)->GetObjectClass(env, transport);
+    if (!type) return -2;
+    jmethodID method = (*env)->GetMethodID(env, type, "exchange", "(J[B)I");
+    if (!method) return -2;
+    jbyteArray chunk = (*env)->NewByteArray(env, 65536);
+    if (!chunk) return -2;
+    transfer_context ctx = {env, transport, method, chunk};
+    jsize n = (*env)->GetArrayLength(env, data);
+    jbyte *p = (*env)->GetByteArrayElements(env, data, NULL);
+    if (!p) return -2;
+    int32_t result = mojo_transfer((const uint8_t *)p, n, size, &ctx, exchange_chunk);
+    (*env)->ReleaseByteArrayElements(env, data, p, JNI_ABORT);
+    return result;
+}
 
 JNIEXPORT jstring JNICALL
 Java_git_artdeell_mojo_utils_RustCore_longHash(JNIEnv *env, jclass cls, jbyteArray input) {

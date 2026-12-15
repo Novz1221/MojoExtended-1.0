@@ -23,6 +23,60 @@ public final class RustCore {
 
     private RustCore() {}
 
+    private static native byte[] catalog(int op, byte[] data);
+    private static native float[] motion(int kind, float factor);
+    private static native int transfer(byte[] paths, long size, Object transport);
+
+    public static int download(File part, File target, long size, String sha, Object transport) {
+        if (!available) return 1;
+        String paths = part.getAbsolutePath() + '\0' + target.getAbsolutePath() + '\0' + (sha == null ? "" : sha);
+        try {
+            return transfer(paths.getBytes(StandardCharsets.UTF_8), size, transport);
+        } catch (UnsatisfiedLinkError ignored) {
+            return 1;
+        }
+    }
+
+    private static byte[] query(int op, String input) {
+        if (!available) return null;
+        try {
+            return catalog(op, input.getBytes(StandardCharsets.UTF_8));
+        } catch (UnsatisfiedLinkError ignored) {
+            return null;
+        }
+    }
+
+    private static String[] records(int op, String input) {
+        byte[] data = query(op, input);
+        if (data == null) return null;
+        return data.length == 0 ? new String[0] : new String(data, StandardCharsets.UTF_8).split("\0");
+    }
+
+    public static String[] listMods(File dir) {
+        return records(0, dir.getAbsolutePath());
+    }
+
+    public static boolean toggleMod(File file) throws java.io.IOException {
+        byte[] status = query(1, file.getAbsolutePath());
+        if (status == null) return false;
+        if (status[0] == 1) throw new java.io.IOException("Sudah ada file bernama sama: " + file.getName());
+        if (status[0] != 0) throw new java.io.IOException("Gagal mengubah " + file.getName());
+        return true;
+    }
+
+    public static String[] pendingAssets(String index) {
+        return records(2, index);
+    }
+
+    static float[] motionSamples(int kind, float factor) {
+        if (!available) return null;
+        try {
+            return motion(kind, factor);
+        } catch (UnsatisfiedLinkError ignored) {
+            return null;
+        }
+    }
+
     private static native byte[] hashFile(byte[] path, boolean sha256);
     private static native String longHash(byte[] input);
     private static native int verifySha1(byte[] path, byte[] expected);

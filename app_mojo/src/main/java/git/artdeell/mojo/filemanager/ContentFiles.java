@@ -1,5 +1,7 @@
 package git.artdeell.mojo.filemanager;
 
+import git.artdeell.mojo.utils.RustCore;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -35,7 +37,8 @@ public final class ContentFiles {
         /** Nama file tanpa akhiran .disabled */
         public String name() {
             String n = file.getName();
-            return file.isFile() && n.endsWith(OFF) ? n.substring(0, n.length() - OFF.length()) : n;
+            return !enabled && n.toLowerCase(Locale.ROOT).endsWith(OFF) && file.isFile()
+                    ? n.substring(0, n.length() - OFF.length()) : n;
         }
     }
 
@@ -55,6 +58,16 @@ public final class ContentFiles {
 
     public static List<Entry> list(File game, int type) {
         List<Entry> result = new ArrayList<>();
+        if (type == MODS) {
+            File folder = dir(game, type, true);
+            String[] mods = RustCore.listMods(folder);
+            if (mods != null) {
+                for (String row : mods) {
+                    result.add(new Entry(new File(folder, row.substring(1)), row.charAt(0) == '1'));
+                }
+                return result;
+            }
+        }
         File[] active = dir(game, type, true).listFiles();
         if (active != null) for (File f : active) {
             if (f.getName().startsWith(".")) continue;
@@ -76,6 +89,7 @@ public final class ContentFiles {
     }
 
     public static void toggle(File game, int type, Entry entry) throws IOException {
+        if (type == MODS && RustCore.toggleMod(entry.file)) return;
         File target;
         if (entry.file.isDirectory()) {
             File parent = dir(game, type, !entry.enabled);

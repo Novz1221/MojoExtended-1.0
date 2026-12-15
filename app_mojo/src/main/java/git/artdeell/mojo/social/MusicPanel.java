@@ -11,10 +11,8 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
-import android.view.animation.AccelerateInterpolator;
-import android.view.animation.DecelerateInterpolator;
+import git.artdeell.mojo.utils.Motion;
 import android.view.animation.LinearInterpolator;
-import android.view.animation.OvershootInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -438,7 +436,7 @@ public final class MusicPanel {
         final int topMargin = dp(8);
         volAnim = ValueAnimator.ofFloat(volFrac, volShown ? 1f : 0f);
         volAnim.setDuration(volShown ? 300 : 220);
-        volAnim.setInterpolator(volShown ? new DecelerateInterpolator(2.2f) : new AccelerateInterpolator(1.3f));
+        volAnim.setInterpolator(volShown ? Motion.decelerate(2.2f) : Motion.accelerate(1.3f));
         volAnim.addUpdateListener(a -> {
             volFrac = (float) a.getAnimatedValue();
             lp.height = (int) (full * volFrac);
@@ -481,9 +479,9 @@ public final class MusicPanel {
         to.setAlpha(0f);
         to.setTranslationX(d);
         to.animate().alpha(1f).translationX(0f).setDuration(320)
-                .setInterpolator(new DecelerateInterpolator(2.4f)).start();
+                .setInterpolator(Motion.decelerate(2.4f)).start();
         from.animate().alpha(0f).translationX(-d * 0.6f).setDuration(210)
-                .setInterpolator(new AccelerateInterpolator(1.4f))
+                .setInterpolator(Motion.accelerate(1.4f))
                 .withEndAction(() -> {
                     if (current != from) from.setVisibility(View.GONE);
                     from.setAlpha(1f);
@@ -500,7 +498,7 @@ public final class MusicPanel {
             c.setAlpha(0f);
             c.setTranslationY(dp(16));
             c.animate().alpha(1f).translationY(0f).setStartDelay(40L + i * 32L).setDuration(320)
-                    .setInterpolator(new DecelerateInterpolator(2.2f)).start();
+                    .setInterpolator(Motion.decelerate(2.2f)).start();
         }
     }
 
@@ -511,13 +509,13 @@ public final class MusicPanel {
                 case MotionEvent.ACTION_DOWN:
                     view.animate().cancel();
                     view.animate().scaleX(pressed).scaleY(pressed).setDuration(90)
-                            .setInterpolator(new DecelerateInterpolator()).start();
+                            .setInterpolator(Motion.decelerate(1f)).start();
                     break;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     view.animate().cancel();
                     view.animate().scaleX(1f).scaleY(1f).setDuration(280)
-                            .setInterpolator(new OvershootInterpolator(2.6f)).start();
+                            .setInterpolator(Motion.bounce(2.6f)).start();
                     break;
                 default:
                     break;
@@ -531,7 +529,7 @@ public final class MusicPanel {
         v.setScaleX(0.78f);
         v.setScaleY(0.78f);
         v.animate().scaleX(1f).scaleY(1f).setDuration(300)
-                .setInterpolator(new OvershootInterpolator(2.4f)).start();
+                .setInterpolator(Motion.bounce(2.4f)).start();
     }
 
     /** Ganti lagu: judul/artis naik sambil memudar masuk, sampul mengendap dari sedikit membesar. */
@@ -543,14 +541,14 @@ public final class MusicPanel {
             v.setAlpha(0f);
             v.setTranslationY(dp(10));
             v.animate().alpha(1f).translationY(0f).setStartDelay(i * 60L).setDuration(340)
-                    .setInterpolator(new DecelerateInterpolator(2.2f)).start();
+                    .setInterpolator(Motion.decelerate(2.2f)).start();
         }
         cover.animate().cancel();
         cover.setAlpha(0.3f);
         cover.setScaleX(1.08f);
         cover.setScaleY(1.08f);
         cover.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(560)
-                .setInterpolator(new DecelerateInterpolator(2f)).start();
+                .setInterpolator(Motion.decelerate(2f)).start();
     }
 
     /** Geser waktu bergerak halus antar pembaruan. */

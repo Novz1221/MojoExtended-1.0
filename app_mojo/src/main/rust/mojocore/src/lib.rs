@@ -7,6 +7,9 @@ mod png;
 pub use png::skin_slim;
 mod sha;
 mod download;
+mod catalog;
+mod transfer;
+mod motion;
 pub mod ui;
 
 use std::os::raw::c_int;
