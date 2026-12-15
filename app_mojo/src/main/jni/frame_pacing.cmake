@@ -47,3 +47,7 @@ endfunction()
 
 mojo_pace_egl(glfw "${DEP_DIR_glfw}/src/egl_context.c")
 mojo_pace_egl(SDL3-shared "${DEP_DIR_sdl}/src/video/SDL_egl.c")
+
+# MojoSDL exports SDL3-shared and mojoexec. Include its frame pacing dependency too.
+get_target_property(sdl_binary_dir SDL3-shared BINARY_DIR)
+export(TARGETS mojocore NAMESPACE SDL3:: APPEND FILE "${sdl_binary_dir}/SDL3sharedTargets.cmake")
