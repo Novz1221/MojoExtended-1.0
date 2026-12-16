@@ -66,12 +66,20 @@ public class MoJsonDownloader extends Downloader {
     private ArrayList<NativeLibraryExtractable> mDeclaredNatives;
     private LinkedHashSet<DependentLibrary> mAllLibraries;
     private LinkedHashSet<File> mClassPath;
+    private final StringBuilder mDiag = new StringBuilder();
     private SubstitutionMap mSubstitutionMap;
     private File mSourceJarFile; // The source client JAR picked during the inheritance process
     private File mTargetJarFile; // The destination client JAR to which the source will be copied to.
 
     public MoJsonDownloader() {
         super(ProgressLayout.DOWNLOAD_GAME);
+    }
+
+    public static final File DIAG_FILE = new File(Tools.DIR_CACHE, "mojson_diag.txt");
+
+    private void diag(String text) {
+        Log.i("MoJsonDownloader", text);
+        mDiag.append(text).append('\n');
     }
 
     public static void prepareSubstitutionMap(AssetManager assetManager) {
@@ -162,6 +170,11 @@ public class MoJsonDownloader extends Downloader {
         } catch (Exception e) {
             throw new PresentableException(e, R.string.mjdl_native_error_title, R.string.mjdl_native_error_subtitle_2);
         }
+
+        try {
+            Tools.write(DIAG_FILE, mDiag.toString());
+        } catch (IOException ignored) {
+        }
     }
 
     public static File createGameJsonPath(String versionId) {
@@ -192,9 +205,14 @@ public class MoJsonDownloader extends Downloader {
 
         for(DependentLibrary dependentLibrary : mAllLibraries) {
             MavenName name = dependentLibrary.name;
+            diag("Library " + name + " rules="
+                    + (dependentLibrary.rules == null ? "null" : dependentLibrary.rules.length)
+                    + " downloads=" + (dependentLibrary.downloads != null)
+                    + " url=" + dependentLibrary.url);
             if(dependentLibrary.rules != null) {
                 String ruleSetAction = MoJsonRule.ruleSetCheck(dependentLibrary.rules);
                 if(!ruleSetAction.equals("allow")) {
+                    Log.w("MoJsonDownloader", "Skipped " + name + ": rules=" + ruleSetAction);
                     // Mark version-wildcard libraries as processed to allow replacing libraries using wildcard
                     if(name.isAnyVersion()) processedLibraries.add(name);
                     continue;
@@ -203,7 +221,10 @@ public class MoJsonDownloader extends Downloader {
 
             LibrarySubstitution substitution = mSubstitutionMap.findSubstitution(dependentLibrary.name);
             if(substitution != null) {
-                if(substitution.skip) continue;
+                if(substitution.skip) {
+                    Log.w("MoJsonDownloader", "Skipped " + name + ": substitution.skip");
+                    continue;
+                }
                 dependentLibrary = substitution;
             }
 
@@ -321,7 +342,13 @@ public class MoJsonDownloader extends Downloader {
         else versionJsonFile = createGameJsonPath(versionName);
 
         if(!versionJsonFile.canRead()) metadataAccessException();
+        diag("Metadata " + versionName + ": listed="
+                + (verInfo == null ? "null" : verInfo.id + " url=" + verInfo.url)
+                + " file=" + versionJsonFile.getAbsolutePath());
         verInfo = parseVersionFile(versionJsonFile);
+        diag("Parsed " + versionName + ": libraries="
+                + (verInfo.libraries == null ? "null" : verInfo.libraries.length)
+                + " mainClass=" + verInfo.mainClass);
 
         try {
             if (assetManager != null)

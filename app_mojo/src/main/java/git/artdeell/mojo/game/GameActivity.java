@@ -487,6 +487,15 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                 Logger.appendToLog("Classpath: " + entry.getAbsolutePath() + state);
             }
         }
+        // Diagnosa downloader (ditulis dari proses launcher sebelum Logger.begin).
+        File diag = git.artdeell.mojo.tasks.mojson.MoJsonDownloader.DIAG_FILE;
+        if (diag.exists()) {
+            try {
+                Logger.appendToLog("--- MoJsonDownloader diagnostics ---\n" + Tools.read(diag));
+            } catch (Exception ignored) {
+            }
+            diag.delete();
+        }
         Tools.printLauncherInfo(versionId, instance.getLaunchArgs(), mGameRenderer.getCurrentRenderer(), this);
         JREUtils.redirectAndPrintJRELog();
         GameRunner.launchGame(this, account, instance, versionId, classpath, mGameRenderer);
