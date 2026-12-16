@@ -3,6 +3,8 @@ package git.artdeell.mojo.social.music;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import git.artdeell.mojo.utils.RustCore;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -22,6 +24,14 @@ public final class MusicPlaylist {
 
     public List<MusicTrack> list() {
         List<MusicTrack> out = new ArrayList<>();
+        String[] nativeFields = RustCore.musicPlaylist(prefs.getString(KEY, "[]"));
+        if (nativeFields != null) {
+            for (int i = 0; i + 4 < nativeFields.length; i += 5) {
+                out.add(new MusicTrack(nativeFields[i], nativeFields[i + 1], nativeFields[i + 2],
+                        nativeFields[i + 3], nativeFields[i + 4]));
+            }
+            return out;
+        }
         try {
             JSONArray a = new JSONArray(prefs.getString(KEY, "[]"));
             for (int i = 0; i < a.length(); i++) {

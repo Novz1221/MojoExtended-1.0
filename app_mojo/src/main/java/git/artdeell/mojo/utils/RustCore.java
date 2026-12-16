@@ -96,6 +96,18 @@ public final class RustCore {
         return records(38, dir.getAbsolutePath() + '\0' + (dir.lastModified() / 1000));
     }
 
+    /** Playlist: 5 field per lagu (id, title, artist, thumb, duration). */
+    public static String[] musicPlaylist(String json) {
+        if (!available || json == null) return null;
+        return records(39, json);
+    }
+
+    /** Riwayat pencarian: satu string per field. */
+    public static String[] musicHistory(String json) {
+        if (!available || json == null) return null;
+        return records(40, json);
+    }
+
     public static Boolean hasMod(File dir, String base) {
         if (!available) return null;
         byte[] result = query(3, dir.getAbsolutePath() + '\0' + base);

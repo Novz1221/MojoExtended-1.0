@@ -3,6 +3,8 @@ package git.artdeell.mojo.social.music;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import git.artdeell.mojo.utils.RustCore;
+
 import org.json.JSONArray;
 
 import java.util.ArrayList;
@@ -20,6 +22,12 @@ public final class MusicHistory {
     }
 
     public List<String> list() {
+        String[] nativeItems = RustCore.musicHistory(prefs.getString(KEY, "[]"));
+        if (nativeItems != null) {
+            List<String> cached = new ArrayList<>();
+            for (String item : nativeItems) cached.add(item);
+            return cached;
+        }
         List<String> out = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(prefs.getString(KEY, "[]"));

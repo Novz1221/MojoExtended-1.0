@@ -2,7 +2,9 @@
 //! tidak perlu baca+parse ulang dari disk. Validasi memakai mtime dari Java.
 
 use crate::catalog;
+use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
+use std::hash::{Hash, Hasher};
 use std::sync::Mutex;
 
 struct Entry {
@@ -56,12 +58,66 @@ fn read_mods(path: &str) -> Option<Vec<u8>> {
     catalog::mods(std::path::Path::new(path))
 }
 
+fn content_hash(value: &str) -> i64 {
+    let mut hasher = DefaultHasher::new();
+    value.hash(&mut hasher);
+    hasher.finish() as i64
+}
+
+fn field(value: Option<&serde_json::Value>, key: &str) -> String {
+    value
+        .and_then(|object| object.get(key))
+        .and_then(|item| item.as_str())
+        .unwrap_or("")
+        .to_string()
+}
+
+/// Playlist: tiap lagu jadi 5 field `id\0title\0artist\0thumb\0duration`.
+fn parse_playlist(json: &str) -> Option<Vec<u8>> {
+    let array = serde_json::from_str::<serde_json::Value>(json).ok()?;
+    let items = array.as_array()?;
+    let mut out = Vec::new();
+    for item in items {
+        for key in ["id", "title", "artist", "thumb", "duration"] {
+            out.extend_from_slice(field(Some(item), key).as_bytes());
+            out.push(0);
+        }
+    }
+    Some(out)
+}
+
+/// Riwayat pencarian: string per field.
+fn parse_history(json: &str) -> Option<Vec<u8>> {
+    let array = serde_json::from_str::<serde_json::Value>(json).ok()?;
+    let items = array.as_array()?;
+    let mut out = Vec::new();
+    for item in items {
+        if let Some(text) = item.as_str() {
+            out.extend_from_slice(text.as_bytes());
+            out.push(0);
+        }
+    }
+    Some(out)
+}
+
 pub fn op(kind: u8, input: &str) -> Option<Vec<u8>> {
-    let (path, mtime) = input.split_once('\0')?;
-    let mtime: i64 = mtime.parse().ok()?;
     match kind {
-        0 => cached(&format!("options\0{}", path), mtime, || read_options(path)),
-        1 => cached(&format!("mods\0{}", path), mtime, || read_mods(path)),
+        0 | 1 => {
+            let (path, mtime) = input.split_once('\0')?;
+            let mtime: i64 = mtime.parse().ok()?;
+            match kind {
+                0 => cached(&format!("options\0{}", path), mtime, || read_options(path)),
+                _ => cached(&format!("mods\0{}", path), mtime, || read_mods(path)),
+            }
+        }
+        2 => {
+            let hash = content_hash(input);
+            cached(&format!("playlist\0{}", hash), hash, || parse_playlist(input))
+        }
+        3 => {
+            let hash = content_hash(input);
+            cached(&format!("history\0{}", hash), hash, || parse_history(input))
+        }
         _ => None,
     }
 }
@@ -75,6 +131,23 @@ mod tests {
         let parsed = parse_options("gamma:1.0\nfullscreen:true\nbadline\nfov:70\n");
         let fields: Vec<&str> = std::str::from_utf8(&parsed).unwrap().split('\0').collect();
         assert_eq!(fields, vec!["gamma", "1.0", "fullscreen", "true", "fov", "70", ""]);
+    }
+
+    #[test]
+    fn parse_music_json() {
+        let playlist = r#"[{"id":"a","title":"A","artist":"B","thumb":"t","duration":"3:00"}]"#;
+        let fields: Vec<&str> = std::str::from_utf8(&parse_playlist(playlist).unwrap())
+            .unwrap()
+            .split('\0')
+            .collect();
+        assert_eq!(fields, vec!["a", "A", "B", "t", "3:00", ""]);
+
+        let history = r#"["one","two"]"#;
+        let fields: Vec<&str> = std::str::from_utf8(&parse_history(history).unwrap())
+            .unwrap()
+            .split('\0')
+            .collect();
+        assert_eq!(fields, vec!["one", "two", ""]);
     }
 
     #[test]
