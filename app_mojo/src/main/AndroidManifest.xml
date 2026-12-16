@@ -64,20 +64,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- Activity Rust murni. Ikon launcher kedua supaya bisa dibuka langsung
-             dari launcher untuk memverifikasi kode Rust jalan di perangkat. -->
-        <activity
-            android:name="android.app.NativeActivity"
-            android:label="@string/native_activity_label"
-            android:exported="true">
-            <meta-data
-                android:name="android.app.lib_name"
-                android:value="mojo_native_activity" />
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
         <activity
             android:name=".LauncherActivity"
             android:label="@string/app_short_name"

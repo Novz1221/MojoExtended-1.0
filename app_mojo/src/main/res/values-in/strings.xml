@@ -2,7 +2,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- App name part -->
     <string name="app_short_name">Mojo Extended 1 beta 1</string>
-    <string name="native_activity_label">Mojo Native (Rust)</string>
     <!-- Action bar part -->
     <!-- Languages list part -->
     <!-- Login strings -->

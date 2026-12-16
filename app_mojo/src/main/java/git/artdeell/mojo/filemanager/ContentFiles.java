@@ -60,7 +60,8 @@ public final class ContentFiles {
         List<Entry> result = new ArrayList<>();
         if (type == MODS) {
             File folder = dir(game, type, true);
-            String[] mods = RustCore.listMods(folder);
+            String[] mods = RustCore.cachedMods(folder);
+            if (mods == null) mods = RustCore.listMods(folder);
             if (mods != null) {
                 for (String row : mods) {
                     result.add(new Entry(new File(folder, row.substring(1)), row.charAt(0) == '1'));

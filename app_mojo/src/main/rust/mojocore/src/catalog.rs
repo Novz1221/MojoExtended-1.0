@@ -22,7 +22,7 @@ fn mod_state(name: &str) -> Option<bool> {
     }
 }
 
-fn mods(dir: &Path) -> Option<Vec<u8>> {
+pub(crate) fn mods(dir: &Path) -> Option<Vec<u8>> {
     let mut entries = Vec::new();
     let mut bytes = 0;
     for file in fs::read_dir(dir).ok()? {
@@ -454,6 +454,7 @@ pub unsafe extern "C" fn mojo_catalog(
         29..=30 => crate::matrix::op((op - 29) as u8, s),
         31..=33 => crate::cropper::op((op - 31) as u8, s),
         34..=36 => crate::content::op((op - 34) as u8, s),
+        37..=38 => crate::cache::op((op - 37) as u8, s),
         _ => None,
     });
     let Some(bytes) = result else {

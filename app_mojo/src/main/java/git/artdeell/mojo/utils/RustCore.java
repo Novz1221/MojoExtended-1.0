@@ -84,6 +84,18 @@ public final class RustCore {
         return records(0, dir.getAbsolutePath());
     }
 
+    /** options.txt yang di-cache Rust; pasangan key\0value, null bila Rust tidak tersedia. */
+    public static String[] cachedOptions(File file) {
+        if (!available || file == null) return null;
+        return records(37, file.getAbsolutePath() + '\0' + (file.lastModified() / 1000));
+    }
+
+    /** Daftar mod yang di-cache Rust; null bila Rust tidak tersedia. */
+    public static String[] cachedMods(File dir) {
+        if (!available || dir == null) return null;
+        return records(38, dir.getAbsolutePath() + '\0' + (dir.lastModified() / 1000));
+    }
+
     public static Boolean hasMod(File dir, String base) {
         if (!available) return null;
         byte[] result = query(3, dir.getAbsolutePath() + '\0' + base);

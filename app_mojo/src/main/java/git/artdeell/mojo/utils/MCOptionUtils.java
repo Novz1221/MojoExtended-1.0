@@ -55,6 +55,14 @@ public class MCOptionUtils {
 
         sParameterMap.clear();
 
+        String[] cached = RustCore.cachedOptions(optionFile);
+        if (cached != null) {
+            for (int i = 0; i + 1 < cached.length; i += 2) {
+                sParameterMap.put(cached[i], cached[i + 1]);
+            }
+            return;
+        }
+
         try {
             BufferedReader reader = new BufferedReader(new FileReader(optionFile));
             String line;

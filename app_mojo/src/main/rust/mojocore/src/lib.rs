@@ -22,6 +22,7 @@ mod signature;
 mod matrix;
 mod cropper;
 mod content;
+mod cache;
 mod gamepad;
 mod colors;
 mod skin;
