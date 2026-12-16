@@ -368,7 +368,11 @@ public final class RustCore {
                 if (artifact.sha1 != null || artifact.url != null || artifact.path != null || artifact.size != -1) {
                     library.downloads = new DependentLibrary.LibraryDownloads(artifact);
                 }
-                library.rules = rules();
+                // Library tanpa "rules" harus null, bukan array kosong. Empty array
+                // membuat MoJsonRule.ruleSetCheck() mengembalikan "disallow", sehingga
+                // semua library normal (termasuk fabric-loader) diskip dari classpath.
+                MoJsonRule[] parsedRules = rules();
+                library.rules = parsedRules.length == 0 ? null : parsedRules;
                 int nativeCount = Math.max(0, intValue(0));
                 if (nativeCount > 0) {
                     library.natives = new HashMap<>();

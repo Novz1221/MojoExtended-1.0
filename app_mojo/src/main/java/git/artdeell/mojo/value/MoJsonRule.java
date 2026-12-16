@@ -17,6 +17,10 @@ public class MoJsonRule {
     }
 
     public static String ruleSetCheck(MoJsonRule[] rules) {
+        // Tanpa aturan, library diizinkan. Parser Rust menghasilkan array kosong
+        // (bukan null) untuk library tanpa "rules"; menganggapnya "disallow"
+        // membuat semua library normal hilang dari classpath.
+        if (rules == null || rules.length == 0) return "allow";
         int precedenceLevel = 0;
         String action = "disallow";
         for(MoJsonRule rule : rules) {
