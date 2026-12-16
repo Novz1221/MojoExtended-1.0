@@ -10,6 +10,7 @@ use android_activity::input::{InputEvent, MotionAction};
 use android_activity::{AndroidApp, InputStatus, MainEvent, PollEvent};
 use std::ffi::{c_void, CString};
 use std::ptr;
+use std::time::Duration;
 
 // --- EGL ---
 const EGL_FALSE: i32 = 0;
@@ -23,6 +24,8 @@ const EGL_GREEN_SIZE: i32 = 0x3023;
 const EGL_BLUE_SIZE: i32 = 0x3022;
 const EGL_ALPHA_SIZE: i32 = 0x3028;
 const EGL_CONTEXT_CLIENT_VERSION: i32 = 0x3098;
+const EGL_WIDTH: i32 = 0x3056;
+const EGL_HEIGHT: i32 = 0x3057;
 
 // --- GLES2 ---
 const GL_VERTEX_SHADER: u32 = 0x8B31;
@@ -77,6 +80,12 @@ extern "C" {
         ctx: EglContext,
     ) -> i32;
     fn eglSwapBuffers(display: EglDisplay, surface: EglSurface) -> i32;
+    fn eglQuerySurface(
+        display: EglDisplay,
+        surface: EglSurface,
+        attribute: i32,
+        value: *mut i32,
+    ) -> i32;
     fn eglDestroySurface(display: EglDisplay, surface: EglSurface) -> i32;
     fn eglDestroyContext(display: EglDisplay, ctx: EglContext) -> i32;
 }
@@ -269,6 +278,18 @@ impl Gles {
         }
     }
 
+    /// Ukuran buffer dari EGL lebih awal tersedia daripada ANativeWindow_getWidth,
+    /// yang bisa masih 0 saat event InitWindow pertama.
+    fn size(&self) -> (i32, i32) {
+        let mut width = 0;
+        let mut height = 0;
+        unsafe {
+            eglQuerySurface(self.display, self.surface, EGL_WIDTH, &mut width);
+            eglQuerySurface(self.display, self.surface, EGL_HEIGHT, &mut height);
+        }
+        (width, height)
+    }
+
     fn set_color(&self, color: Color) {
         unsafe {
             glUniform4f(self.color_loc, color[0], color[1], color[2], color[3]);
@@ -425,6 +446,8 @@ fn draw_ui(
     let muted: Color = [0.55, 0.78, 1.0, 1.0];
 
     gles.begin(width, height, [0.06, 0.08, 0.14, 1.0]);
+    // Bar diagnostik: kalau ini terlihat, primitive quad dan shader bekerja.
+    gles.rect(0.0, 0.0, width as f32, 4.0 * scale, [0.95, 0.55, 0.15, 1.0]);
     buttons.clear();
 
     match screen {
@@ -527,9 +550,15 @@ fn android_main(app: AndroidApp) {
     let mut pressed: Option<usize> = None;
     let mut touch: (f32, f32) = (0.0, 0.0);
     let mut buttons: Vec<Button> = Vec::new();
+    let mut first_frame = true;
 
     while !terminate {
-        app.poll_events(None, |event| match event {
+        // Poll berkala supaya UI tetap ter-render walau tidak ada event sentuh
+        // (frame pertama sering datang sebelum ukuran surface siap).
+        app.poll_events(Some(Duration::from_millis(16)), |event| match event {
+            PollEvent::Timeout | PollEvent::Wake => {
+                redraw = true;
+            }
             PollEvent::Main(MainEvent::InitWindow { .. }) => {
                 if let Some(window) = app.native_window() {
                     let raw = window.ptr().as_ptr() as *mut c_void;
@@ -599,10 +628,18 @@ fn android_main(app: AndroidApp) {
         if redraw {
             redraw = false;
             if let Some(gles) = gfx.as_ref() {
-                let (w, h) = app
-                    .native_window()
-                    .map_or((1, 1), |window| (window.width(), window.height()));
-                draw_ui(gles, w, h, screen, pressed, touch, &mut buttons);
+                let (mut w, mut h) = gles.size();
+                if w <= 0 || h <= 0 {
+                    if let Some(window) = app.native_window() {
+                        w = window.width();
+                        h = window.height();
+                    }
+                }
+                if first_frame {
+                    first_frame = false;
+                    log_info(&format!("frame pertama {}x{}", w, h));
+                }
+                draw_ui(gles, w.max(1), h.max(1), screen, pressed, touch, &mut buttons);
             }
         }
     }
