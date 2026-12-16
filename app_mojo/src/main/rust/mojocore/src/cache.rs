@@ -136,17 +136,13 @@ mod tests {
     #[test]
     fn parse_music_json() {
         let playlist = r#"[{"id":"a","title":"A","artist":"B","thumb":"t","duration":"3:00"}]"#;
-        let fields: Vec<&str> = std::str::from_utf8(&parse_playlist(playlist).unwrap())
-            .unwrap()
-            .split('\0')
-            .collect();
+        let parsed = parse_playlist(playlist).unwrap();
+        let fields: Vec<&str> = std::str::from_utf8(&parsed).unwrap().split('\0').collect();
         assert_eq!(fields, vec!["a", "A", "B", "t", "3:00", ""]);
 
         let history = r#"["one","two"]"#;
-        let fields: Vec<&str> = std::str::from_utf8(&parse_history(history).unwrap())
-            .unwrap()
-            .split('\0')
-            .collect();
+        let parsed = parse_history(history).unwrap();
+        let fields: Vec<&str> = std::str::from_utf8(&parsed).unwrap().split('\0').collect();
         assert_eq!(fields, vec!["one", "two", ""]);
     }
 
