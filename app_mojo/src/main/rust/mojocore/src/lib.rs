@@ -14,6 +14,7 @@ mod maven;
 mod contentmeta;
 mod version;
 mod rules;
+mod mathutils;
 mod gamepad;
 mod colors;
 mod skin;

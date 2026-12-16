@@ -196,6 +196,58 @@ public final class RustCore {
         return result == null ? null : new String(result, StandardCharsets.UTF_8);
     }
 
+    // --- MathUtils: null berarti Rust tidak tersedia, pemanggil memakai fallback Java ---
+
+    public static Float mathMap(float x, float inMin, float inMax, float outMin, float outMax) {
+        byte[] result = query(15, x + "\0" + inMin + "\0" + inMax + "\0" + outMin + "\0" + outMax);
+        return parseFloat(result);
+    }
+
+    public static Float mathDist4(float x1, float y1, float x2, float y2) {
+        return parseFloat(query(16, x1 + "\0" + y1 + "\0" + x2 + "\0" + y2));
+    }
+
+    public static Float mathDist2(float dx, float dy) {
+        return parseFloat(query(17, dx + "\0" + dy));
+    }
+
+    /** @return [index, rank], array kosong bila tidak ada, null bila Rust tidak tersedia. */
+    public static int[] mathFindNearestPositive(int target, int[] values) {
+        if (values == null) return null;
+        StringBuilder input = new StringBuilder().append(target).append('\0').append(values.length);
+        for (int value : values) input.append('\0').append(value);
+        byte[] result = query(18, input.toString());
+        if (result == null) return null;
+        if (result.length == 0) return new int[0];
+        String[] parts = new String(result, StandardCharsets.UTF_8).split("\0");
+        if (parts.length < 2) return null;
+        try {
+            return new int[]{Integer.parseInt(parts[0]), Integer.parseInt(parts[1])};
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    /** @return 0 bila nilai pertama <= kedua, 1 jika tidak; null bila Rust tidak tersedia. */
+    public static Integer mathObjectMin(int first, int second) {
+        byte[] result = query(19, first + "\0" + second);
+        if (result == null) return null;
+        try {
+            return Integer.parseInt(new String(result, StandardCharsets.UTF_8));
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private static Float parseFloat(byte[] result) {
+        if (result == null) return null;
+        try {
+            return Float.parseFloat(new String(result, StandardCharsets.UTF_8));
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
     /** Versi individual + inheritsFrom sudah digabung Rust; objek dibangun tanpa Gson. */
     public static JVersionList.Version versionFile(String path, boolean skipInheriting) {
         byte[] data = query(9, path + '\0' + (skipInheriting ? '1' : '0'));

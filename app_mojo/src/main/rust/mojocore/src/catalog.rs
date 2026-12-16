@@ -446,6 +446,7 @@ pub unsafe extern "C" fn mojo_catalog(
             let (arch, rules) = crate::rules::from_input(s)?;
             Some(crate::rules::rule_set_check(&rules, arch).into_bytes())
         }
+        15..=19 => crate::mathutils::op((op - 15) as u8, s),
         _ => None,
     });
     let Some(bytes) = result else {

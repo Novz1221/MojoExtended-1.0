@@ -6,17 +6,23 @@ public class MathUtils {
 
     //Ported from https://www.arduino.cc/reference/en/language/functions/math/map/
     public static float map(float x, float in_min, float in_max, float out_min, float out_max) {
+        Float nativeValue = RustCore.mathMap(x, in_min, in_max, out_min, out_max);
+        if (nativeValue != null) return nativeValue;
         return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min;
     }
 
     /** Returns the distance between two points. */
     public static float dist(float x1, float y1, float x2, float y2) {
+        Float nativeValue = RustCore.mathDist4(x1, y1, x2, y2);
+        if (nativeValue != null) return nativeValue;
         final float x = (x2 - x1);
         final float y = (y2 - y1);
         return (float) Math.hypot(x, y);
     }
 
     public static float dist(float dx, float dy) {
+        Float nativeValue = RustCore.mathDist2(dx, dy);
+        if (nativeValue != null) return nativeValue;
         return (float) Math.hypot(dx, dy);
     }
 
@@ -30,20 +36,35 @@ public class MathUtils {
      * @param <T> the object type that is used for the search.
      */
     public static <T> RankedValue<T> findNearestPositive(int targetValue, List<T> objects, ValueProvider<T> valueProvider) {
+        if (objects != null && !objects.isEmpty()) {
+            int[] values = new int[objects.size()];
+            for (int i = 0; i < values.length; i++) {
+                values[i] = valueProvider.getValue(objects.get(i));
+            }
+            int[] nativePicked = RustCore.mathFindNearestPositive(targetValue, values);
+            if (nativePicked != null) {
+                if (nativePicked.length == 0) return null;
+                if (nativePicked.length >= 2 && nativePicked[0] >= 0 && nativePicked[0] < objects.size()) {
+                    return new RankedValue<>(objects.get(nativePicked[0]), nativePicked[1]);
+                }
+            }
+        }
+
+        // Fallback Java (dipakai kalau pustaka Rust tidak tersedia).
         int delta = Integer.MAX_VALUE;
         T selectedObject = null;
-        for(T object : objects) {
+        for (T object : objects) {
             int objectValue = valueProvider.getValue(object);
-            if(objectValue < targetValue) continue;
+            if (objectValue < targetValue) continue;
 
             int currentDelta = objectValue - targetValue;
-            if(currentDelta == 0) return new RankedValue<>(object, 0);
-            if(currentDelta >= delta) continue;
+            if (currentDelta == 0) return new RankedValue<>(object, 0);
+            if (currentDelta >= delta) continue;
 
             selectedObject = object;
             delta = currentDelta;
         }
-        if(selectedObject == null) return null;
+        if (selectedObject == null) return null;
         return new RankedValue<>(selectedObject, delta);
     }
 
@@ -70,14 +91,12 @@ public class MathUtils {
      * @param <T> Type of objects
      */
     public static <T> T objectMin(T object1, T object2, ValueProvider<T> valueProvider) {
-        if(object1 == null) return object2;
-        if(object2 == null) return object1;
+        if (object1 == null) return object2;
+        if (object2 == null) return object1;
         int value1 = valueProvider.getValue(object1);
         int value2 = valueProvider.getValue(object2);
-        if(value1 <= value2) {
-            return object1;
-        } else {
-            return object2;
-        }
+        Integer nativePick = RustCore.mathObjectMin(value1, value2);
+        if (nativePick != null) return nativePick == 0 ? object1 : object2;
+        return value1 <= value2 ? object1 : object2;
     }
 }
