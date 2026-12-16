@@ -41,15 +41,29 @@ pub fn parse_time(iso: &str) -> i64 {
         return 0;
     }
     let number = |start: usize, end: usize| -> Option<u32> { iso[start..end].parse().ok() };
-    let (Some(year), Some(month), Some(day), Some(hour), Some(minute), Some(second)) = (
-        number(0, 4).map(|v| v as i32),
-        number(5, 7)?,
-        number(8, 10)?,
-        number(11, 12)?,
-        number(14, 16)?,
-        number(17, 19)?,
-    ) else {
-        return 0;
+    let year = match number(0, 4) {
+        Some(value) => value as i32,
+        None => return 0,
+    };
+    let month = match number(5, 7) {
+        Some(value) => value,
+        None => return 0,
+    };
+    let day = match number(8, 10) {
+        Some(value) => value,
+        None => return 0,
+    };
+    let hour = match number(11, 13) {
+        Some(value) => value,
+        None => return 0,
+    };
+    let minute = match number(14, 16) {
+        Some(value) => value,
+        None => return 0,
+    };
+    let second = match number(17, 19) {
+        Some(value) => value,
+        None => return 0,
     };
     if !(1..=12).contains(&month)
         || !(1..=31).contains(&day)
