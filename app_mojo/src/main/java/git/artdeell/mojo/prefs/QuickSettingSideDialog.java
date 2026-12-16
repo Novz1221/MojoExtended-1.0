@@ -32,7 +32,7 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
 
     private SharedPreferences.Editor mEditor;
 
-    private SwitchCompat mGyroSwitch, mGyroXSwitch, mGyroYSwitch, mGestureSwitch;
+    private SwitchCompat mGyroSwitch, mGyroXSwitch, mGyroYSwitch, mGestureSwitch, mFpsSwitch;
     private CustomSeekbar mGyroSensitivityBar, mMouseSpeedBar, mGestureDelayBar, mResolutionBar, mTransparencyBar;
     private TextView mGyroSensitivityText, mGyroSensitivityDisplayText, mMouseSpeedText, mGestureDelayText, mGestureDelayDisplayText, mResolutionText, mTransparencyText;
 
@@ -50,6 +50,7 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
     @Override
     protected void onInflate() {
         bindLayout();
+        mFpsSwitch.setChecked(LauncherPreferences.PREF_SHOW_FPS);
         git.artdeell.mojo.input.CommandSpeedBinder.bind(mDialogContent);
         Tools.runOnUiThread(() -> {
             this.setupListeners();
@@ -68,6 +69,7 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
         mGyroXSwitch = mDialogContent.findViewById(R.id.checkboxGyroX);
         mGyroYSwitch = mDialogContent.findViewById(R.id.checkboxGyroY);
         mGestureSwitch = mDialogContent.findViewById(R.id.checkboxGesture);
+        mFpsSwitch = mDialogContent.findViewById(R.id.checkboxFps);
 
         mGyroSensitivityBar = mDialogContent.findViewById(R.id.editGyro_seekbar);
         mMouseSpeedBar = mDialogContent.findViewById(R.id.editMouseSpeed_seekbar);
@@ -102,6 +104,12 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
         mGyroXSwitch.setChecked(mOriginalGyroXEnabled);
         mGyroYSwitch.setChecked(mOriginalGyroYEnabled);
         mGestureSwitch.setChecked(mOriginalGestureDisabled);
+
+        mFpsSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            LauncherPreferences.PREF_SHOW_FPS = isChecked;
+            mEditor.putBoolean("showFpsMonitor", isChecked);
+            onFpsMonitorChanged(isChecked);
+        });
 
         mGyroSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             PREF_ENABLE_GYRO = isChecked;
@@ -217,6 +225,7 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
         mGyroXSwitch.setOnCheckedChangeListener(null);
         mGyroYSwitch.setOnCheckedChangeListener(null);
         mGestureSwitch.setOnCheckedChangeListener(null);
+        mFpsSwitch.setOnCheckedChangeListener(null);
 
         mGyroSensitivityBar.setOnSeekBarChangeListener(null);
         mMouseSpeedBar.setOnSeekBarChangeListener(null);
@@ -270,5 +279,8 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
      * Called when the button transparency state is changed. Use {@link LauncherPreferences#PREF_BUTTON_TRANSPARENCY}
      */
     public abstract void onButtonTransparencyChanged();
+
+    /** Dipanggil saat switch monitor FPS berubah di quick settings. */
+    public abstract void onFpsMonitorChanged(boolean enabled);
 
 }

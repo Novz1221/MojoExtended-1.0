@@ -16,6 +16,8 @@ pub const MODE_EQUALIZER: i32 = 1;
 pub const MODE_BAR: i32 = 2;
 /// Penggeser (seek/volume): level 0..1000 = posisi. Warna isi = argb; warna jalur dan jempol lewat set_style.
 pub const MODE_SLIDER: i32 = 3;
+/// Monitor FPS: angka putih ber-outline hitam di tengah atas, latar transparan.
+pub const MODE_FPS: i32 = 4;
 /// Dipakai bersama oleh Rust dan Java: tinggi jempol (radius) dan jalur sebagai pecahan tinggi view.
 pub const SLIDER_THUMB: f32 = 0.27;
 pub const SLIDER_PRESS_GROW: f32 = 1.35;
@@ -74,8 +76,72 @@ pub fn draw(buf: &mut [u8], w: usize, h: usize, stride: usize, mode: i32, t_ms: 
         MODE_EQUALIZER => draw_equalizer(buf, w, h, stride, t, clamp01(level), rgb, alpha),
         MODE_BAR => draw_bar(buf, w, h, stride, t, level, rgb, alpha),
         MODE_SLIDER => draw_slider(buf, w, h, stride, clamp01(level), 0.0, argb, (argb & 0x00FF_FFFF) | 0x5500_0000, argb),
+        MODE_FPS => draw_fps(buf, w, h, stride, argb),
         _ => draw_spinner(buf, w, h, stride, t, rgb, alpha),
     }
+}
+
+/// Isi persegi RGBA8888 (premultiplied) ke buffer ANativeWindow.
+fn fill_rect(
+    buf: &mut [u8],
+    w: usize,
+    h: usize,
+    stride: usize,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    rgb: [u8; 3],
+    alpha: u8,
+) {
+    let x0 = x.floor().max(0.0) as usize;
+    let y0 = y.floor().max(0.0) as usize;
+    let x1 = ((x + width).ceil().min(w as f32)) as usize;
+    let y1 = ((y + height).ceil().min(h as f32)) as usize;
+    for row in y0..y1 {
+        for col in x0..x1 {
+            put(buf, row * stride * 4 + col * 4, rgb, alpha, 1.0);
+        }
+    }
+}
+
+/// Kunjungi tiap piksel glyph yang menyala pada teks yang dipusatkan.
+fn for_glyph_pixels(text: &str, x0: f32, y: f32, scale: f32, mut visit: impl FnMut(f32, f32)) {
+    let mut cursor = x0;
+    for byte in text.bytes() {
+        for (row, bits) in crate::font::glyph(byte).iter().enumerate() {
+            for column in 0..5 {
+                if *bits & (1u8 << (4 - column)) != 0 {
+                    visit(cursor + column as f32 * scale, y + row as f32 * scale);
+                }
+            }
+        }
+        cursor += 6.0 * scale;
+    }
+}
+
+/// Teks FPS: dua pass (outline hitam dulu, lalu isi putih) supaya outline
+/// tidak menimpa isi. Latar tidak diisi — tetap transparan.
+fn draw_fps(buf: &mut [u8], w: usize, h: usize, stride: usize, argb: u32) {
+    if w == 0 || h == 0 || stride < w || buf.len() < stride * h * 4 {
+        return;
+    }
+    let fps = crate::pacing::mojo_pacer_fps().max(0);
+    let text = format!("{} FPS", fps);
+    let scale = (h as f32 / 11.0).max(1.0);
+    let total_width = text.len() as f32 * 6.0 * scale;
+    let x = (w as f32 - total_width) / 2.0;
+    let y = scale;
+    let rgb = [(argb >> 16) as u8, (argb >> 8) as u8, argb as u8];
+    let alpha = if (argb >> 24) as u8 == 0 { 255 } else { (argb >> 24) as u8 };
+
+    for_glyph_pixels(&text, x, y, scale, |px, py| {
+        fill_rect(buf, w, h, stride, px - scale * 0.3, py - scale * 0.3,
+            scale * 1.6, scale * 1.6, [0, 0, 0], 255);
+    });
+    for_glyph_pixels(&text, x, y, scale, |px, py| {
+        fill_rect(buf, w, h, stride, px, py, scale, scale, rgb, alpha);
+    });
 }
 
 fn draw_spinner(buf: &mut [u8], w: usize, h: usize, stride: usize, t: f32, rgb: [u8; 3], alpha: u8) {
@@ -486,4 +552,18 @@ pub unsafe extern "C" fn mojo_render_circle(size: c_int, argb: u32, out: *mut u3
     let v = circle_argb(size as usize, argb);
     std::ptr::copy_nonoverlapping(v.as_ptr(), out, v.len());
     1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fps_text_has_pixels_but_transparent_background() {
+        let (w, h, stride) = (160usize, 30usize, 160usize);
+        let mut buffer = vec![0u8; stride * h * 4];
+        draw(&mut buffer, w, h, stride, MODE_FPS, 0, 0.0, 0xFFFFFFFF);
+        assert!(buffer.chunks(4).any(|pixel| pixel[3] != 0));
+        assert_eq!(buffer[3], 0); // sudut tetap bening
+    }
 }

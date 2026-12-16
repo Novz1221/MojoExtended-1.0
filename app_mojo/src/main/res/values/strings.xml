@@ -268,6 +268,7 @@
     <string name="mc_not_owned">It seems like this account does not have an MC profile. If you have Xbox Game Pass, please log in to the game\'s website and set up your profile.</string>
     <string name="xerr_not_available">Xbox Live is not available in your country</string>
     <string name="preference_enable_gyro_title">Enable gyroscope controls</string>
+    <string name="preference_show_fps_title">Show FPS monitor</string>
     <string name="preference_enable_gyro_description">Enabling this will allow you to turn in-game by turning your phone.</string>
     <string name="preference_gyro_sensitivity_title">Gyroscope controls sensitivity</string>
     <string name="preference_gyro_sensitivity_description">Adjust the sensitivity of gyroscope controls.</string>

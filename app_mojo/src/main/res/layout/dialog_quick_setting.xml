@@ -73,6 +73,15 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/checkboxGyroX"/>
 
+    <androidx.appcompat.widget.SwitchCompat
+        android:id="@+id/checkboxFps"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/_36sdp"
+        android:text="@string/preference_show_fps_title"
+
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/checkboxGyroY"/>
+
     <!-- Gyroscope sensitivity -->
     <TextView
         android:id="@+id/editGyro_textView"
@@ -84,7 +93,7 @@
         android:text="@string/preference_gyro_sensitivity_title"
 
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/checkboxGyroY" />
+        app:layout_constraintTop_toBottomOf="@id/checkboxFps" />
 
     <com.kdt.CustomSeekbar
         android:id="@+id/editGyro_seekbar"

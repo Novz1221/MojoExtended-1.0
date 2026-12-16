@@ -14,6 +14,7 @@ import android.os.Build;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.view.Display;
+import android.view.Gravity;
 import android.hardware.display.DisplayManager;
 import git.artdeell.mojo.utils.RustCore;
 import android.view.InputDevice;
@@ -38,6 +39,7 @@ import git.artdeell.mojo.game.render.SurfaceProvider;
 import git.artdeell.mojo.game.render.SurfaceViewSurfaceProvider;
 import git.artdeell.mojo.game.render.TextureViewSurfaceProvider;
 import git.artdeell.mojo.utils.MCOptionUtils;
+import git.artdeell.mojo.utils.RustAnimView;
 
 import git.artdeell.mojo.R;
 import git.artdeell.mojoexec.MojoExec;
@@ -69,6 +71,9 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
     double cursorRatioX = 0;
     double cursorRatioY = 0;
 
+    /** Monitor FPS yang digambar Rust; bisa null kalau pustaka Rust tidak tersedia. */
+    private final RustAnimView fpsView;
+
     public GameView(Context context) {
         this(context, null);
     }
@@ -78,6 +83,12 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         setFocusable(true);
         setFocusableInTouchMode(true);
         Platform.addGrabListener(this);
+        fpsView = RustAnimView.create(getContext(), RustAnimView.FPS, 0xFFFFFFFF);
+    }
+
+    /** Tampilkan/sembunyikan monitor FPS dari quick settings. */
+    public void setFpsVisible(boolean visible) {
+        if (fpsView != null) fpsView.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
     // This is required to actually get the CursorView object
@@ -104,7 +115,18 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         mRefreshOnly = isAlreadyRunning;
         mSurface = mSurfaceProvider.create(getContext(), this);
         this.addView(mSurface);
+        if (fpsView != null && fpsView.getParent() == null) {
+            float density = getResources().getDisplayMetrics().density;
+            LayoutParams params = new LayoutParams(
+                    Math.round(96 * density), Math.round(28 * density),
+                    Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            params.topMargin = Math.round(8 * density);
+            addView(fpsView, params);
+            fpsView.setClickable(false);
+            fpsView.setVisibility(LauncherPreferences.PREF_SHOW_FPS ? View.VISIBLE : View.GONE);
+        }
         this.mCursorView.bringToFront();
+        if (fpsView != null) fpsView.bringToFront();
         this.requestFocus();
     }
 

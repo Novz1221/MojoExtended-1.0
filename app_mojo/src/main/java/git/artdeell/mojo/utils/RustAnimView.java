@@ -16,6 +16,8 @@ public final class RustAnimView extends TextureView implements TextureView.Surfa
     public static final int EQUALIZER = 1;
     public static final int BAR = 2;
     public static final int SLIDER = 3;
+    /** Monitor FPS: teks putih ber-outline hitam, latar transparan. */
+    public static final int FPS = 4;
 
     private final int mode;
     private final int argb;

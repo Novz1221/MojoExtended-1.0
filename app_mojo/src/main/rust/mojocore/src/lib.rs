@@ -23,6 +23,7 @@ mod matrix;
 mod cropper;
 mod content;
 mod cache;
+mod font;
 mod lyrics;
 mod gamepad;
 mod colors;

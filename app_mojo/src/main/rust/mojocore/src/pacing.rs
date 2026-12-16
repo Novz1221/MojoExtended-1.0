@@ -1,8 +1,45 @@
 use std::cell::Cell;
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::{Duration, Instant};
+use std::os::raw::c_int;
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 static PERIOD_NS: AtomicU32 = AtomicU32::new(0);
+
+// Penghitung FPS game: dipanggil tiap kali backend memanggil mojo_pace_frame.
+static FRAMES: AtomicU32 = AtomicU32::new(0);
+static WINDOW_START_MS: AtomicU64 = AtomicU64::new(0);
+static FPS_VALUE: AtomicU32 = AtomicU32::new(0);
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
+}
+
+fn count_frame() {
+    let now = now_ms();
+    let start = WINDOW_START_MS.load(Ordering::Relaxed);
+    if start == 0 {
+        WINDOW_START_MS.store(now, Ordering::Relaxed);
+        FRAMES.store(1, Ordering::Relaxed);
+        return;
+    }
+    let frames = FRAMES.fetch_add(1, Ordering::Relaxed) + 1;
+    let elapsed = now.saturating_sub(start);
+    if elapsed >= 1000 {
+        let fps = ((frames as u64).saturating_mul(1000) / elapsed).min(u32::MAX as u64) as u32;
+        FPS_VALUE.store(fps, Ordering::Relaxed);
+        WINDOW_START_MS.store(now, Ordering::Relaxed);
+        FRAMES.store(0, Ordering::Relaxed);
+    }
+}
+
+/// FPS yang dihitung dari jumlah `mojo_pace_frame` per detik (0 sebelum detik pertama).
+#[no_mangle]
+pub extern "C" fn mojo_pacer_fps() -> c_int {
+    FPS_VALUE.load(Ordering::Relaxed) as c_int
+}
 
 #[no_mangle]
 pub extern "C" fn mojo_pacer_active() -> i32 {
@@ -43,6 +80,7 @@ fn schedule(last: Option<Frame>, surface: usize, period: Duration, now: Instant)
 
 #[no_mangle]
 pub extern "C" fn mojo_pacer_wait(surface: usize) {
+    count_frame();
     let ns = PERIOD_NS.load(Ordering::Relaxed);
     if ns == 0 || surface == 0 { return; }
     LAST.with(|last| {

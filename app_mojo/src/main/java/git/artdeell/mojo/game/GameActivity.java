@@ -549,6 +549,11 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                 public void onButtonTransparencyChanged() {
                     mControlLayout.updateButtonOpacity();
                 }
+
+                @Override
+                public void onFpsMonitorChanged(boolean enabled) {
+                    launcherGLView.setFpsVisible(enabled);
+                }
             };
         }
         mQuickSettingSideDialog.appear(true);
