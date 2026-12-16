@@ -349,6 +349,18 @@ public class MoJsonDownloader extends Downloader {
         diag("Parsed " + versionName + ": libraries="
                 + (verInfo.libraries == null ? "null" : verInfo.libraries.length)
                 + " mainClass=" + verInfo.mainClass);
+        // Jika profil mod loader tidak punya library, tampilkan isi file mentahnya
+        // untuk mengetahui apakah file-nya rusak atau memang ditulis tanpa libraries.
+        if (verInfo.libraries == null || verInfo.libraries.length == 0) {
+            try {
+                String raw = Tools.read(versionJsonFile);
+                diag("RAW_JSON[" + versionName + "] len=" + raw.length()
+                        + " hasLibraries=" + raw.contains("libraries")
+                        + " head=" + raw.substring(0, Math.min(600, raw.length())));
+            } catch (Exception e) {
+                diag("RAW_JSON[" + versionName + "] read failed: " + e);
+            }
+        }
 
         try {
             if (assetManager != null)
