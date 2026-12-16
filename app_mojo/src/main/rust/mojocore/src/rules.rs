@@ -51,15 +51,15 @@ impl Rule {
 
 /// Kembalikan "allow" / "disallow". Array kosong = allow (perbaikan bug lama
 /// yang menganggap array kosong sebagai "disallow" dan menghilangkan library).
-pub fn rule_set_check(rules: &[Rule], device_arch: &str) -> &str {
-    if rules.is_empty() { return "allow"; }
+pub fn rule_set_check(rules: &[Rule], device_arch: &str) -> String {
+    if rules.is_empty() { return "allow".to_string(); }
     let mut precedence = 0;
-    let mut action = "disallow";
+    let mut action = "disallow".to_string();
     for rule in rules {
         let level = rule.precedence();
         if level <= precedence { continue; }
         if rule.matches(device_arch) {
-            action = rule.action.as_deref().unwrap_or("disallow");
+            action = rule.action.as_deref().unwrap_or("disallow").to_string();
         }
         precedence = level;
     }

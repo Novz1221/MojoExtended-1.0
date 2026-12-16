@@ -444,7 +444,7 @@ pub unsafe extern "C" fn mojo_catalog(
         13 => insert_json_variables(s),
         14 => {
             let (arch, rules) = crate::rules::from_input(s)?;
-            Some(crate::rules::rule_set_check(&rules, arch).as_bytes().to_vec())
+            Some(crate::rules::rule_set_check(&rules, arch).into_bytes())
         }
         _ => None,
     });
