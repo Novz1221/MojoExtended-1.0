@@ -302,7 +302,22 @@ public class MoJsonDownloader extends Downloader {
 
     private JVersionList.Version parseVersionFile(File file) throws PresentableException {
         JVersionList.Version nativeVersion = RustCore.versionFile(file.getAbsolutePath(), true);
-        if (nativeVersion != null) return nativeVersion;
+        if (nativeVersion != null) {
+            // Parser Rust kadang kehilangan array "libraries" pada profil mod loader
+            // (mainClass terbaca, tapi libraries=0). Kalau JSON mentahnya jelas punya
+            // "libraries", pakai parser Gson yang sudah teruji agar jar loader masuk classpath.
+            if (nativeVersion.libraries == null || nativeVersion.libraries.length == 0) {
+                try {
+                    String raw = Tools.read(file);
+                    if (raw.contains("\"libraries\"")) {
+                        diag("parseVersionFile: Rust lost libraries -> Gson fallback for " + file.getName());
+                        return checkedParseJson(file, JVersionList.Version.class);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            return nativeVersion;
+        }
         return checkedParseJson(file, JVersionList.Version.class);
     }
 
