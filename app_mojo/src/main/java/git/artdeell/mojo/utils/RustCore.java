@@ -358,6 +358,10 @@ public final class RustCore {
                 DependentLibrary library = new DependentLibrary();
                 String name = str();
                 library.name = name.isEmpty() ? null : MavenName.parse(name);
+                // URL repositori library (mis. https://maven.fabricmc.net/).
+                // Dipakai MoJsonDownloader.processRawLibrary untuk library yang
+                // tidak punya downloads.artifact, seperti fabric-loader.
+                library.url = nullable();
                 LibraryArtifact artifact = artifact();
                 if (artifact.sha1 != null || artifact.url != null || artifact.path != null || artifact.size != -1) {
                     library.downloads = new DependentLibrary.LibraryDownloads(artifact);
