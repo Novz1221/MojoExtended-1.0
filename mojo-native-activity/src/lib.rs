@@ -628,12 +628,16 @@ fn android_main(app: AndroidApp) {
         if redraw {
             redraw = false;
             if let Some(gles) = gfx.as_ref() {
-                let (mut w, mut h) = gles.size();
+                // Ukuran ANativeWindow adalah ukuran layar asli. EGL bisa
+                // melaporkan buffer yang lebih kecil (mis. saat surface belum
+                // di-resize), yang membuat viewport hanya mencakup setengah layar.
+                let (mut w, mut h) = app
+                    .native_window()
+                    .map_or((0, 0), |window| (window.width(), window.height()));
                 if w <= 0 || h <= 0 {
-                    if let Some(window) = app.native_window() {
-                        w = window.width();
-                        h = window.height();
-                    }
+                    let (egl_w, egl_h) = gles.size();
+                    w = egl_w;
+                    h = egl_h;
                 }
                 if first_frame {
                     first_frame = false;
