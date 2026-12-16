@@ -554,6 +554,11 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                 public void onFpsMonitorChanged(boolean enabled) {
                     launcherGLView.setFpsVisible(enabled);
                 }
+
+                @Override
+                public void onFpsOverlayChanged() {
+                    launcherGLView.updateFpsOverlay();
+                }
             };
         }
         mQuickSettingSideDialog.appear(true);

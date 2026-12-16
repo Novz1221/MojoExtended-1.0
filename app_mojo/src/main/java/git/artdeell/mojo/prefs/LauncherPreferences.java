@@ -32,6 +32,10 @@ public class LauncherPreferences {
 
 	public static boolean PREF_IGNORE_NOTCH = false;
 	public static boolean PREF_SHOW_FPS = false;
+	/** 0=kiri bawah, 1=kiri atas, 2=kanan atas, 3=kanan bawah, 4=tengah atas, 5=tengah bawah. */
+	public static int PREF_FPS_POS = 4;
+	/** 0=kecil, 1=sedang, 2=besar. */
+	public static int PREF_FPS_SIZE = 1;
 	public static float PREF_BUTTONSIZE = 100f;
 	public static float PREF_MOUSESCALE = 1f;
 	public static int PREF_LONGPRESS_TRIGGER = 300;
@@ -94,6 +98,8 @@ public class LauncherPreferences {
         PREF_MOUSESPEED = ((float)DEFAULT_PREF.getInt("mousespeed",100))/100f;
         PREF_IGNORE_NOTCH = DEFAULT_PREF.getBoolean("ignoreNotch", false);
         PREF_SHOW_FPS = DEFAULT_PREF.getBoolean("showFpsMonitor", false);
+        PREF_FPS_POS = DEFAULT_PREF.getInt("fpsOverlayPos", 4);
+        PREF_FPS_SIZE = DEFAULT_PREF.getInt("fpsOverlaySize", 1);
 		PREF_LONGPRESS_TRIGGER = DEFAULT_PREF.getInt("timeLongPressTrigger", 300);
 		PREF_DEFAULTCTRL_PATH = DEFAULT_PREF.getString("defaultCtrl", Tools.CTRLDEF_FILE);
         PREF_FORCE_ENGLISH = DEFAULT_PREF.getBoolean("force_english", false);

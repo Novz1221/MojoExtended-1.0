@@ -225,6 +225,21 @@
     <string name="xerr_not_available">Xbox Live tidak tersedia dinegaramu</string>
     <string name="preference_enable_gyro_title">Hidupkan kontrol giroskop</string>
     <string name="preference_show_fps_title">Tampilkan monitor FPS</string>
+    <string name="fps_position_label">Posisi FPS: %1$s</string>
+    <string name="fps_size_label">Ukuran FPS: %1$s</string>
+    <string-array name="fps_positions">
+        <item>Kiri bawah</item>
+        <item>Kiri atas</item>
+        <item>Kanan atas</item>
+        <item>Kanan bawah</item>
+        <item>Tengah atas</item>
+        <item>Tengah bawah</item>
+    </string-array>
+    <string-array name="fps_sizes">
+        <item>Kecil</item>
+        <item>Sedang</item>
+        <item>Besar</item>
+    </string-array>
     <string name="preference_enable_gyro_description">Mengaktifkan ini dapat memperbolehkan anda untuk berputar dengan cara memutar ponsel anda.</string>
     <string name="preference_gyro_sensitivity_title">Giroskop mengontrol sensitivitas</string>
     <string name="preference_gyro_sensitivity_description">Atur sensitivitas kontrol giroskop.</string>

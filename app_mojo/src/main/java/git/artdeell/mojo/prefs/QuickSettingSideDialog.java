@@ -14,6 +14,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.TextView;
 
 import androidx.appcompat.widget.SwitchCompat;
@@ -33,6 +34,7 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
     private SharedPreferences.Editor mEditor;
 
     private SwitchCompat mGyroSwitch, mGyroXSwitch, mGyroYSwitch, mGestureSwitch, mFpsSwitch;
+    private Button mFpsPosButton, mFpsSizeButton;
     private CustomSeekbar mGyroSensitivityBar, mMouseSpeedBar, mGestureDelayBar, mResolutionBar, mTransparencyBar;
     private TextView mGyroSensitivityText, mGyroSensitivityDisplayText, mMouseSpeedText, mGestureDelayText, mGestureDelayDisplayText, mResolutionText, mTransparencyText;
 
@@ -51,6 +53,7 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
     protected void onInflate() {
         bindLayout();
         mFpsSwitch.setChecked(LauncherPreferences.PREF_SHOW_FPS);
+        refreshFpsLabels();
         git.artdeell.mojo.input.CommandSpeedBinder.bind(mDialogContent);
         Tools.runOnUiThread(() -> {
             this.setupListeners();
@@ -70,6 +73,8 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
         mGyroYSwitch = mDialogContent.findViewById(R.id.checkboxGyroY);
         mGestureSwitch = mDialogContent.findViewById(R.id.checkboxGesture);
         mFpsSwitch = mDialogContent.findViewById(R.id.checkboxFps);
+        mFpsPosButton = mDialogContent.findViewById(R.id.fpsPositionButton);
+        mFpsSizeButton = mDialogContent.findViewById(R.id.fpsSizeButton);
 
         mGyroSensitivityBar = mDialogContent.findViewById(R.id.editGyro_seekbar);
         mMouseSpeedBar = mDialogContent.findViewById(R.id.editMouseSpeed_seekbar);
@@ -109,6 +114,24 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
             LauncherPreferences.PREF_SHOW_FPS = isChecked;
             mEditor.putBoolean("showFpsMonitor", isChecked);
             onFpsMonitorChanged(isChecked);
+        });
+
+        mFpsPosButton.setOnClickListener(v -> {
+            String[] labels = getResources().getStringArray(R.array.fps_positions);
+            LauncherPreferences.PREF_FPS_POS = (LauncherPreferences.PREF_FPS_POS + 1) % labels.length;
+            LauncherPreferences.DEFAULT_PREF.edit()
+                    .putInt("fpsOverlayPos", LauncherPreferences.PREF_FPS_POS).apply();
+            refreshFpsLabels();
+            onFpsOverlayChanged();
+        });
+
+        mFpsSizeButton.setOnClickListener(v -> {
+            String[] labels = getResources().getStringArray(R.array.fps_sizes);
+            LauncherPreferences.PREF_FPS_SIZE = (LauncherPreferences.PREF_FPS_SIZE + 1) % labels.length;
+            LauncherPreferences.DEFAULT_PREF.edit()
+                    .putInt("fpsOverlaySize", LauncherPreferences.PREF_FPS_SIZE).apply();
+            refreshFpsLabels();
+            onFpsOverlayChanged();
         });
 
         mGyroSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -220,7 +243,18 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
         mGestureDelayDisplayText.setVisibility(visibility);
     }
 
+    private void refreshFpsLabels() {
+        String[] positions = getResources().getStringArray(R.array.fps_positions);
+        String[] sizes = getResources().getStringArray(R.array.fps_sizes);
+        int pos = Math.max(0, Math.min(positions.length - 1, LauncherPreferences.PREF_FPS_POS));
+        int size = Math.max(0, Math.min(sizes.length - 1, LauncherPreferences.PREF_FPS_SIZE));
+        mFpsPosButton.setText(getString(R.string.fps_position_label, positions[pos]));
+        mFpsSizeButton.setText(getString(R.string.fps_size_label, sizes[size]));
+    }
+
     private void removeListeners() {
+        mFpsPosButton.setOnClickListener(null);
+        mFpsSizeButton.setOnClickListener(null);
         mGyroSwitch.setOnCheckedChangeListener(null);
         mGyroXSwitch.setOnCheckedChangeListener(null);
         mGyroYSwitch.setOnCheckedChangeListener(null);
@@ -282,5 +316,8 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
 
     /** Dipanggil saat switch monitor FPS berubah di quick settings. */
     public abstract void onFpsMonitorChanged(boolean enabled);
+
+    /** Dipanggil saat ukuran atau posisi overlay FPS diganti. */
+    public abstract void onFpsOverlayChanged();
 
 }

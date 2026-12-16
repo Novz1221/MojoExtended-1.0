@@ -91,6 +91,35 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         if (fpsView != null) fpsView.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
+    /** Terapkan ukuran dan posisi overlay FPS dari preferensi. */
+    public void updateFpsOverlay() {
+        if (fpsView == null) return;
+        float density = getResources().getDisplayMetrics().density;
+        int scale = LauncherPreferences.PREF_FPS_SIZE == 0 ? 75
+                : LauncherPreferences.PREF_FPS_SIZE == 2 ? 140 : 100;
+        LayoutParams params = new LayoutParams(
+                Math.round(96 * scale * density / 100f),
+                Math.round(28 * scale * density / 100f),
+                fpsGravity(LauncherPreferences.PREF_FPS_POS));
+        int margin = Math.round(8 * density);
+        params.leftMargin = margin;
+        params.topMargin = margin;
+        params.rightMargin = margin;
+        params.bottomMargin = margin;
+        fpsView.setLayoutParams(params);
+    }
+
+    private static int fpsGravity(int position) {
+        switch (position) {
+            case 0: return Gravity.BOTTOM | Gravity.LEFT;
+            case 1: return Gravity.TOP | Gravity.LEFT;
+            case 2: return Gravity.TOP | Gravity.RIGHT;
+            case 3: return Gravity.BOTTOM | Gravity.RIGHT;
+            case 4: return Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            default: return Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        }
+    }
+
     // This is required to actually get the CursorView object
     @Override
     public void onFinishInflate(){
@@ -116,14 +145,10 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         mSurface = mSurfaceProvider.create(getContext(), this);
         this.addView(mSurface);
         if (fpsView != null && fpsView.getParent() == null) {
-            float density = getResources().getDisplayMetrics().density;
-            LayoutParams params = new LayoutParams(
-                    Math.round(96 * density), Math.round(28 * density),
-                    Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-            params.topMargin = Math.round(8 * density);
-            addView(fpsView, params);
+            addView(fpsView, new LayoutParams(1, 1));
             fpsView.setClickable(false);
             fpsView.setVisibility(LauncherPreferences.PREF_SHOW_FPS ? View.VISIBLE : View.GONE);
+            updateFpsOverlay();
         }
         this.mCursorView.bringToFront();
         if (fpsView != null) fpsView.bringToFront();
