@@ -475,6 +475,18 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     private void runCraft(String versionId, File[] classpath) throws Throwable {
         Logger.appendToLog("--------- Starting game with Launcher Debug!");
+        // Diagnosa classpath: pastikan jar mod loader (mis. fabric-loader) masuk
+        // classpath dan filenya tidak kosong. Ditulis di sini karena Logger.begin()
+        // baru dipanggil di proses game, sebelum GameRunner.launchGame().
+        if (classpath != null) {
+            Logger.appendToLog("Info: Classpath entries: " + classpath.length);
+            for (File entry : classpath) {
+                if (entry == null) continue;
+                String state = !entry.exists() ? " (MISSING!)"
+                        : (entry.length() == 0 ? " (EMPTY!)" : "");
+                Logger.appendToLog("Classpath: " + entry.getAbsolutePath() + state);
+            }
+        }
         Tools.printLauncherInfo(versionId, instance.getLaunchArgs(), mGameRenderer.getCurrentRenderer(), this);
         JREUtils.redirectAndPrintJRELog();
         GameRunner.launchGame(this, account, instance, versionId, classpath, mGameRenderer);
