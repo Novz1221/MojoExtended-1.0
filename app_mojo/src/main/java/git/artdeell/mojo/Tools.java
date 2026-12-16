@@ -652,15 +652,29 @@ public final class Tools {
         }
     }
 
+    // Cari field di kelas atau induknya. getDeclaredField() tidak melihat superclass,
+    // sehingga field turunan FileProperties (id, sha1, url, size) selalu gagal disalin.
+    private static Field findVersionField(Class<?> clazz, String name) throws NoSuchFieldException {
+        Class<?> current = clazz;
+        while (current != null) {
+            try {
+                return current.getDeclaredField(name);
+            } catch (NoSuchFieldException ignored) {
+                current = current.getSuperclass();
+            }
+        }
+        throw new NoSuchFieldException(name);
+    }
+
     // Prevent NullPointerException
     private static void insertSafety(JVersionList.Version targetVer, JVersionList.Version fromVer, String... keyArr) {
         for (String key : keyArr) {
             Object value = null;
             try {
-                Field fieldA = fromVer.getClass().getDeclaredField(key);
+                Field fieldA = findVersionField(fromVer.getClass(), key);
                 value = fieldA.get(fromVer);
                 if (((value instanceof String) && !((String) value).isEmpty()) || value != null) {
-                    Field fieldB = targetVer.getClass().getDeclaredField(key);
+                    Field fieldB = findVersionField(targetVer.getClass(), key);
                     fieldB.set(targetVer, value);
                 }
             } catch (Throwable th) {
