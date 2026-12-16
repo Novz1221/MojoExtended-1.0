@@ -6,6 +6,7 @@ import android.graphics.Matrix;
 import android.graphics.Rect;
 
 import git.artdeell.mojo.utils.MatrixUtils;
+import git.artdeell.mojo.utils.RustCore;
 
 public class BitmapCropBehaviour implements CropperBehaviour{
     private final Matrix mTranslateInverse = new Matrix();
@@ -89,6 +90,11 @@ public class BitmapCropBehaviour implements CropperBehaviour{
         MatrixUtils.transformRect(mHostView.mSelectionRect, targetRect, imageInverse);
         // Pick the best dimensions for the crop result, shrinking the target if necessary.
         int targetWidth, targetHeight;
+        int[] nativeSize = RustCore.cropperTargetSize(targetRect.width(), targetRect.height(), targetMaxSide);
+        if (nativeSize != null) {
+            targetWidth = nativeSize[0];
+            targetHeight = nativeSize[1];
+        } else {
         int targetMinDimension = Math.min(targetRect.width(), targetRect.height());
         if(targetMaxSide < targetMinDimension) {
             float ratio = (float) targetMaxSide / targetMinDimension;
@@ -97,6 +103,7 @@ public class BitmapCropBehaviour implements CropperBehaviour{
         }else {
             targetWidth = targetRect.width();
             targetHeight = targetRect.height();
+        }
         }
         Bitmap croppedBitmap = Bitmap.createBitmap(
                 targetWidth, targetHeight,
@@ -122,6 +129,15 @@ public class BitmapCropBehaviour implements CropperBehaviour{
      */
     protected void computePrescaleMatrix(Matrix inMatrix, int imageWidth, int imageHeight) {
         if(mOriginalBitmap == null) return;
+        Rect selection = mHostView.mSelectionRect;
+        float[] nativeMatrix = RustCore.cropperPrescale(
+                new float[]{selection.left, selection.top, selection.right, selection.bottom},
+                imageWidth, imageHeight);
+        if (nativeMatrix != null) {
+            inMatrix.setValues(nativeMatrix);
+            refresh();
+            return;
+        }
         int selectionRectWidth = mHostView.mSelectionRect.width();
         int selectionRectHeight = mHostView.mSelectionRect.height();
         // A basic "scale to fit while preserving aspect ratio" I have taken from

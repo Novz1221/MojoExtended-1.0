@@ -16,6 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import git.artdeell.mojo.Tools;
+import git.artdeell.mojo.utils.RustCore;
 
 import top.defaults.checkerboarddrawable.CheckerboardDrawable;
 
@@ -206,6 +207,8 @@ public class CropperView extends View {
     }
 
     private int pickDesiredDimension(int mode, int size, int desired) {
+        Integer nativeDimension = RustCore.cropperPickDimension(mode, size, desired);
+        if (nativeDimension != null) return nativeDimension;
         switch (mode) {
             case MeasureSpec.EXACTLY:
                 return size;

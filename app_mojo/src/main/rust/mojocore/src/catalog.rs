@@ -451,6 +451,9 @@ pub unsafe extern "C" fn mojo_catalog(
         22..=23 => crate::datetime::op((op - 22) as u8, s),
         24..=26 => crate::keycodes::op((op - 24) as u8, s),
         27..=28 => crate::signature::op((op - 27) as u8, s),
+        29..=30 => crate::matrix::op((op - 29) as u8, s),
+        31..=33 => crate::cropper::op((op - 31) as u8, s),
+        34..=36 => crate::content::op((op - 34) as u8, s),
         _ => None,
     });
     let Some(bytes) = result else {

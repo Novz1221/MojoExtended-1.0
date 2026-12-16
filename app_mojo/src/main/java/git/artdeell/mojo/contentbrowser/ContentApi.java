@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import git.artdeell.mojo.modding.modpacks.api.ApiHandler;
+import git.artdeell.mojo.utils.RustCore;
 
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -128,11 +129,15 @@ public final class ContentApi {
     }
 
     private static String capitalize(String value) {
+        String nativeValue = RustCore.contentCapitalize(value);
+        if (nativeValue != null) return nativeValue;
         if (value.isEmpty()) return value;
         return value.substring(0, 1).toUpperCase(Locale.ROOT) + value.substring(1).replace('-', ' ');
     }
 
     public static String compact(long value) {
+        String nativeValue = RustCore.contentCompact(value);
+        if (nativeValue != null) return nativeValue;
         if (value >= 1_000_000_000L) return (value / 1_000_000_000L) + "B";
         if (value >= 1_000_000L) return (value / 1_000_000L) + "M";
         if (value >= 1_000L) return (value / 1_000L) + "K";
@@ -281,6 +286,8 @@ public final class ContentApi {
     }
 
     private static long parseTime(String iso) {
+        Long nativeTime = RustCore.contentParseTime(iso);
+        if (nativeTime != null) return nativeTime;
         if (iso == null || iso.length() < 19) return 0;
         try {
             SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);

@@ -343,6 +343,86 @@ public final class RustCore {
         return out;
     }
 
+    // --- MatrixUtils / cropper geometri ---
+
+    public static float[] matrixTransform(float[] matrix, float[] rect) {
+        if (matrix == null || matrix.length != 9 || rect == null || rect.length != 4) return null;
+        StringBuilder input = new StringBuilder();
+        for (float value : matrix) input.append(value).append('\0');
+        for (float value : rect) input.append(value).append('\0');
+        input.deleteCharAt(input.length() - 1);
+        return floatArray(query(29, input.toString()), 4);
+    }
+
+    public static float[] matrixInverse(float[] matrix) {
+        if (matrix == null || matrix.length != 9) return null;
+        StringBuilder input = new StringBuilder();
+        for (float value : matrix) input.append(value).append('\0');
+        input.deleteCharAt(input.length() - 1);
+        return floatArray(query(30, input.toString()), 9);
+    }
+
+    public static float[] cropperPrescale(float[] selection, int imageWidth, int imageHeight) {
+        if (selection == null || selection.length != 4) return null;
+        StringBuilder input = new StringBuilder();
+        for (float value : selection) input.append(value).append('\0');
+        input.append(imageWidth).append('\0').append(imageHeight);
+        return floatArray(query(31, input.toString()), 9);
+    }
+
+    public static int[] cropperTargetSize(int width, int height, int maxSide) {
+        byte[] result = query(32, width + "\0" + height + "\0" + maxSide);
+        if (result == null || result.length == 0) return null;
+        String[] parts = new String(result, StandardCharsets.UTF_8).split("\0");
+        if (parts.length != 2) return null;
+        try {
+            return new int[]{Integer.parseInt(parts[0]), Integer.parseInt(parts[1])};
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    public static Integer cropperPickDimension(int mode, int size, int desired) {
+        return parseInt(query(33, mode + "\0" + size + "\0" + desired));
+    }
+
+    // --- ContentApi helper murni ---
+
+    public static String contentCapitalize(String value) {
+        if (value == null) return null;
+        byte[] result = query(34, value);
+        return result == null ? null : new String(result, StandardCharsets.UTF_8);
+    }
+
+    public static String contentCompact(long value) {
+        byte[] result = query(35, String.valueOf(value));
+        return result == null ? null : new String(result, StandardCharsets.UTF_8);
+    }
+
+    public static Long contentParseTime(String iso) {
+        if (iso == null) return null;
+        byte[] result = query(36, iso);
+        if (result == null || result.length == 0) return null;
+        try {
+            return Long.parseLong(new String(result, StandardCharsets.UTF_8));
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private static float[] floatArray(byte[] result, int expected) {
+        if (result == null || result.length == 0) return null;
+        String[] parts = new String(result, StandardCharsets.UTF_8).split("\0");
+        if (parts.length != expected) return null;
+        try {
+            float[] values = new float[expected];
+            for (int i = 0; i < expected; i++) values[i] = Float.parseFloat(parts[i]);
+            return values;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
     /** Versi individual + inheritsFrom sudah digabung Rust; objek dibangun tanpa Gson. */
     public static JVersionList.Version versionFile(String path, boolean skipInheriting) {
         byte[] data = query(9, path + '\0' + (skipInheriting ? '1' : '0'));

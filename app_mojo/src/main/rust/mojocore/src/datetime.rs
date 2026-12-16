@@ -4,7 +4,7 @@
 
 /// Hari sejak 1970-01-01 untuk tanggal Gregorian (algoritma Hinnant).
 /// `month` 1-based, `day` 1-based.
-fn days_from_civil(year: i32, month: u32, day: u32) -> i64 {
+pub fn days_from_civil(year: i32, month: u32, day: u32) -> i64 {
     let mut y = i64::from(year);
     if month <= 2 {
         y -= 1;

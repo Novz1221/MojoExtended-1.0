@@ -125,7 +125,18 @@ public class MatrixUtils {
     }
 
     private static void transformPoints(float[] inOutDecodeRect, Matrix transformMatrix) {
-        transformMatrix.mapPoints(inOutDecodeRect, 4, inOutDecodeRect, 0, 2);
+        float[] values = new float[9];
+        transformMatrix.getValues(values);
+        float[] rect = {
+                inOutDecodeRect[0], inOutDecodeRect[1],
+                inOutDecodeRect[2], inOutDecodeRect[3]
+        };
+        float[] transformed = RustCore.matrixTransform(values, rect);
+        if (transformed == null) {
+            transformMatrix.mapPoints(inOutDecodeRect, 4, inOutDecodeRect, 0, 2);
+            return;
+        }
+        for (int i = 0; i < 4; i++) inOutDecodeRect[4 + i] = transformed[i];
     }
 
     /**
@@ -140,7 +151,12 @@ public class MatrixUtils {
         if(source.invert(destination)) return;
         float[] matrix = new float[9];
         source.getValues(matrix);
-        inverseMatrix(matrix);
+        float[] inverse = RustCore.matrixInverse(matrix);
+        if (inverse != null) {
+            destination.setValues(inverse);
+            return;
+        }
+        inverseMatrix(matrix); // fallback Java
         destination.setValues(matrix);
     }
 
