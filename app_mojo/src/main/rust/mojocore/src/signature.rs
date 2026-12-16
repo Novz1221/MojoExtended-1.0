@@ -101,8 +101,8 @@ mod tests {
         for i in 0..RSA4096_BYTES {
             if i % 3 == 0 {
                 let b0 = 0xABu8;
-                let b1 = if i + 1 < RSA4096_BYTES { 0xAB } else { 0 };
-                let b2 = if i + 2 < RSA4096_BYTES { 0xAB } else { 0 };
+                let b1: u8 = if i + 1 < RSA4096_BYTES { 0xAB } else { 0 };
+                let b2: u8 = if i + 2 < RSA4096_BYTES { 0xAB } else { 0 };
                 let n = (u32::from(b0) << 16) | (u32::from(b1) << 8) | u32::from(b2);
                 const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
                 out.push(char::from(A[((n >> 18) & 63) as usize]));
