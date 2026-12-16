@@ -248,6 +248,101 @@ public final class RustCore {
         }
     }
 
+    // --- GameVersions ---
+
+    /** @return versi terdeteksi, "" bila tidak ada, null bila Rust tidak tersedia. */
+    public static String gameVersionDetect(String versionId) {
+        byte[] result = query(20, versionId);
+        return result == null ? null : new String(result, StandardCharsets.UTF_8);
+    }
+
+    /** @return "1" legacy, "0" modern, "" tidak diketahui, null bila Rust tidak tersedia. */
+    public static String gameVersionIsLegacy(String gameVersion) {
+        byte[] result = query(21, gameVersion);
+        return result == null ? null : new String(result, StandardCharsets.UTF_8);
+    }
+
+    // --- DateUtils ---
+
+    /** @return epoch millis dari yyyy-MM-dd, atau -1 bila gagal, null bila Rust tidak tersedia. */
+    public static Long releaseDateMillis(String releaseTime) {
+        byte[] result = query(22, releaseTime);
+        if (result == null || result.length == 0) return null;
+        try {
+            return Long.parseLong(new String(result, StandardCharsets.UTF_8));
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    /** `month` zero-based, sama seperti GregorianCalendar. */
+    public static Boolean dateBefore(long dateMillis, int year, int month, int day) {
+        byte[] result = query(23, dateMillis + "\0" + year + "\0" + month + "\0" + day);
+        if (result == null || result.length == 0) return null;
+        String value = new String(result, StandardCharsets.UTF_8);
+        if ("1".equals(value)) return true;
+        if ("0".equals(value)) return false;
+        return null;
+    }
+
+    // --- KeycodeUtils ---
+
+    public static Integer keycodeValue(int index) {
+        byte[] result = query(24, String.valueOf(index));
+        return parseInt(result);
+    }
+
+    public static Integer keycodeIndex(int value) {
+        byte[] result = query(25, String.valueOf(value));
+        return parseInt(result);
+    }
+
+    public static String[] keycodeNames() {
+        byte[] result = query(26, "");
+        if (result == null || result.length == 0) return null;
+        return new String(result, StandardCharsets.UTF_8).split("\0");
+    }
+
+    // --- SignatureCheckUtil ---
+
+    /** @return 512 byte, array kosong bila salah panjang, null bila Rust tidak tersedia. */
+    public static byte[] signatureDecode(String base64) {
+        return query(27, base64);
+    }
+
+    public static Map<String, byte[]> signatureBundle(String bundle) {
+        byte[] result = query(28, bundle);
+        if (result == null) return null;
+        String[] fields = new String(result, StandardCharsets.UTF_8).split("\0");
+        Map<String, byte[]> map = new HashMap<>();
+        for (int i = 0; i + 1 < fields.length; i += 2) {
+            byte[] bytes = hexToBytes(fields[i + 1]);
+            if (bytes != null) map.put(fields[i], bytes);
+        }
+        return map;
+    }
+
+    private static Integer parseInt(byte[] result) {
+        if (result == null || result.length == 0) return null;
+        try {
+            return Integer.parseInt(new String(result, StandardCharsets.UTF_8));
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private static byte[] hexToBytes(String hex) {
+        if (hex == null || (hex.length() & 1) != 0) return null;
+        byte[] out = new byte[hex.length() / 2];
+        for (int i = 0; i < out.length; i++) {
+            int high = Character.digit(hex.charAt(i * 2), 16);
+            int low = Character.digit(hex.charAt(i * 2 + 1), 16);
+            if (high < 0 || low < 0) return null;
+            out[i] = (byte) ((high << 4) | low);
+        }
+        return out;
+    }
+
     /** Versi individual + inheritsFrom sudah digabung Rust; objek dibangun tanpa Gson. */
     public static JVersionList.Version versionFile(String path, boolean skipInheriting) {
         byte[] data = query(9, path + '\0' + (skipInheriting ? '1' : '0'));

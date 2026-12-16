@@ -27,6 +27,8 @@ public final class GameVersions {
                 if (Tools.isValidString(candidate) && !candidate.toLowerCase(Locale.ROOT).contains("loader")) return candidate;
             }
         } catch (Throwable ignored) { }
+        String nativeVersion = RustCore.gameVersionDetect(versionId);
+        if (nativeVersion != null) return nativeVersion.isEmpty() ? null : nativeVersion;
         Matcher matcher = VERSION_TOKEN.matcher(versionId);
         while (matcher.find()) {
             String token = matcher.group();
@@ -42,6 +44,11 @@ public final class GameVersions {
      */
     public static Boolean isLegacy(String gameVersion) {
         if (gameVersion == null) return null;
+        String nativeResult = RustCore.gameVersionIsLegacy(gameVersion);
+        if (nativeResult != null) {
+            if (nativeResult.isEmpty()) return null;
+            return "1".equals(nativeResult);
+        }
         Matcher release = RELEASE.matcher(gameVersion);
         if (release.find()) return Integer.parseInt(release.group(1)) <= 16;
         Matcher snapshot = SNAPSHOT.matcher(gameVersion);

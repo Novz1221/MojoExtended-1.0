@@ -447,6 +447,10 @@ pub unsafe extern "C" fn mojo_catalog(
             Some(crate::rules::rule_set_check(&rules, arch).into_bytes())
         }
         15..=19 => crate::mathutils::op((op - 15) as u8, s),
+        20..=21 => crate::gameversions::op((op - 20) as u8, s),
+        22..=23 => crate::datetime::op((op - 22) as u8, s),
+        24..=26 => crate::keycodes::op((op - 24) as u8, s),
+        27..=28 => crate::signature::op((op - 27) as u8, s),
         _ => None,
     });
     let Some(bytes) = result else {

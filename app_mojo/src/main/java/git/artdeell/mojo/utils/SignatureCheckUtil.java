@@ -32,6 +32,9 @@ public class SignatureCheckUtil {
      * @return each decoded signature mapped to each file name
      */
     public static Map<String,byte[]> decodeSignatureBundle(String bundle) {
+        if (bundle == null) return null;
+        Map<String,byte[]> nativeSignatures = RustCore.signatureBundle(bundle);
+        if (nativeSignatures != null) return nativeSignatures;
         String[] signatureLines = bundle.split("\n");
         ArrayMap<String, byte[]> signatures = new ArrayMap<>(signatureLines.length);
         for(String signatureLine : signatureLines) {
@@ -52,6 +55,9 @@ public class SignatureCheckUtil {
      * @return the decoded bytes, or null if the data length isn't correct
      */
     public static byte[] decodeRsa4096FromBase64(String base64) {
+        if (base64 == null) return null;
+        byte[] nativeBytes = RustCore.signatureDecode(base64);
+        if (nativeBytes != null) return nativeBytes.length == 0 ? null : nativeBytes;
         byte[] rsaBytes = Base64.decode(base64, Base64.DEFAULT);
         if(rsaBytes.length != 512) return null;
         return rsaBytes;

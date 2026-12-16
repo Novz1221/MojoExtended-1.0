@@ -21,6 +21,8 @@ public class DateUtils {
      */
     public static Date parseReleaseDate(String releaseTime) throws ParseException {
         if(releaseTime == null) return null;
+        Long nativeMillis = RustCore.releaseDateMillis(releaseTime);
+        if (nativeMillis != null && nativeMillis >= 0) return new Date(nativeMillis);
         String[] parts = RustCore.dateParts(releaseTime);
         if (parts != null && parts.length >= 4 && !"END".equals(parts[0])) {
             try {
@@ -47,6 +49,8 @@ public class DateUtils {
      * @return true if the Date is before year, month, dayOfMonth, false otherwise
      */
     public static boolean dateBefore(@NonNull Date date, int year, int month, int dayOfMonth) {
+        Boolean nativeResult = RustCore.dateBefore(date.getTime(), year, month, dayOfMonth);
+        if (nativeResult != null) return nativeResult;
         return date.before(new Date(new GregorianCalendar(year, month, dayOfMonth).getTimeInMillis()));
     }
 
