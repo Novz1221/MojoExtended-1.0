@@ -13,6 +13,7 @@ mod motion;
 mod maven;
 mod contentmeta;
 mod version;
+mod rules;
 mod gamepad;
 mod colors;
 mod skin;

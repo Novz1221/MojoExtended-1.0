@@ -1,6 +1,7 @@
 package git.artdeell.mojo.value;
 
 import git.artdeell.mojo.Architecture;
+import git.artdeell.mojo.utils.RustCore;
 
 public class MoJsonRule {
     public String action;
@@ -21,6 +22,9 @@ public class MoJsonRule {
         // (bukan null) untuk library tanpa "rules"; menganggapnya "disallow"
         // membuat semua library normal hilang dari classpath.
         if (rules == null || rules.length == 0) return "allow";
+        String nativeResult = RustCore.ruleSetCheck(rules,
+                Architecture.archAsString(Architecture.getDeviceArchitecture()));
+        if (nativeResult != null) return nativeResult;
         int precedenceLevel = 0;
         String action = "disallow";
         for(MoJsonRule rule : rules) {

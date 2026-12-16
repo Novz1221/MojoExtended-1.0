@@ -180,6 +180,22 @@ public final class RustCore {
         return result == null ? null : new String(result, StandardCharsets.UTF_8);
     }
 
+    /** Evaluasi rules library di Rust. `allow`/`disallow`, atau null kalau Rust tidak tersedia. */
+    public static String ruleSetCheck(MoJsonRule[] rules, String deviceArch) {
+        if (!available || rules == null || rules.length == 0) return null;
+        StringBuilder input = new StringBuilder().append(deviceArch == null ? "" : deviceArch)
+                .append('\0').append(rules.length).append('\0');
+        for (MoJsonRule rule : rules) {
+            MoJsonRule.OSDescriptor os = rule == null ? null : rule.os;
+            input.append(rule == null || rule.action == null ? "" : rule.action).append('\0')
+                    .append(os == null || os.name == null ? "" : os.name).append('\0')
+                    .append(os == null || os.version == null ? "" : os.version).append('\0')
+                    .append(os == null || os.arch == null ? "" : os.arch).append('\0');
+        }
+        byte[] result = query(14, input.toString());
+        return result == null ? null : new String(result, StandardCharsets.UTF_8);
+    }
+
     /** Versi individual + inheritsFrom sudah digabung Rust; objek dibangun tanpa Gson. */
     public static JVersionList.Version versionFile(String path, boolean skipInheriting) {
         byte[] data = query(9, path + '\0' + (skipInheriting ? '1' : '0'));
