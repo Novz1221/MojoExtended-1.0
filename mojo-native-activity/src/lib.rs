@@ -10,7 +10,7 @@ use android_activity::input::{InputEvent, MotionAction};
 use android_activity::{AndroidApp, InputStatus, MainEvent, PollEvent};
 use std::ffi::{c_void, CString};
 use std::ptr;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 // --- EGL ---
 const EGL_FALSE: i32 = 0;
@@ -430,6 +430,40 @@ fn add_button(
     });
 }
 
+/// Bungkus teks panjang supaya tidak terpotong di tepi layar.
+fn text_wrapped(
+    gles: &Gles,
+    value: &str,
+    x: f32,
+    y: f32,
+    max_width: f32,
+    scale: f32,
+    color: Color,
+    line_height: f32,
+) -> f32 {
+    let mut cursor_y = y;
+    let mut line = String::new();
+    for word in value.split(' ') {
+        let candidate = if line.is_empty() {
+            word.to_string()
+        } else {
+            format!("{} {}", line, word)
+        };
+        if candidate.len() as f32 * font::CELL_W * scale > max_width && !line.is_empty() {
+            gles.text(&line, x, cursor_y, scale, color);
+            cursor_y += line_height;
+            line = word.to_string();
+        } else {
+            line = candidate;
+        }
+    }
+    if !line.is_empty() {
+        gles.text(&line, x, cursor_y, scale, color);
+        cursor_y += line_height;
+    }
+    cursor_y
+}
+
 fn draw_ui(
     gles: &Gles,
     width: i32,
@@ -437,104 +471,73 @@ fn draw_ui(
     screen: Screen,
     pressed: Option<usize>,
     touch: (f32, f32),
+    fps: u32,
     buttons: &mut Vec<Button>,
 ) {
     let scale = (width as f32 / 420.0).max(1.0);
     let margin = 24.0 * scale;
     let full_width = width as f32 - 2.0 * margin;
     let white: Color = [1.0, 1.0, 1.0, 1.0];
-    let muted: Color = [0.55, 0.78, 1.0, 1.0];
+    let muted: Color = [0.60, 0.80, 1.0, 1.0];
+    let accent: Color = [0.38, 0.68, 1.0, 1.0];
 
-    gles.begin(width, height, [0.06, 0.08, 0.14, 1.0]);
-    // Bar diagnostik: kalau ini terlihat, primitive quad dan shader bekerja.
-    gles.rect(0.0, 0.0, width as f32, 4.0 * scale, [0.95, 0.55, 0.15, 1.0]);
+    gles.begin(width, height, [0.05, 0.07, 0.12, 1.0]);
     buttons.clear();
+
+    // Header panel.
+    gles.rect(margin, 22.0 * scale, full_width, 66.0 * scale, [0.10, 0.20, 0.36, 1.0]);
+    let header = match screen {
+        Screen::Home => "MOJO EXTENDED",
+        Screen::About => "ABOUT",
+        Screen::Help => "HELP",
+    };
+    gles.text(header, margin + 12.0 * scale, 28.0 * scale, 2.0 * scale, white);
+    if screen == Screen::Home {
+        gles.text("RUST NATIVE UI", margin + 12.0 * scale, 62.0 * scale, 1.1 * scale, accent);
+    }
+
+    let content_x = margin + 12.0 * scale;
+    let content_width = full_width - 24.0 * scale;
 
     match screen {
         Screen::Home => {
-            gles.text("MOJO EXTENDED", margin, 30.0 * scale, 2.2 * scale, white);
-            gles.text("RUST NATIVE UI", margin, 70.0 * scale, 1.2 * scale, muted);
-            add_button(
-                gles,
-                buttons,
-                margin,
-                120.0 * scale,
-                full_width,
-                46.0 * scale,
-                "ABOUT",
-                Action::About,
-                scale,
-                pressed,
-            );
-            add_button(
-                gles,
-                buttons,
-                margin,
-                178.0 * scale,
-                full_width,
-                46.0 * scale,
-                "HELP",
-                Action::Help,
-                scale,
-                pressed,
-            );
-            add_button(
-                gles,
-                buttons,
-                margin,
-                236.0 * scale,
-                full_width,
-                46.0 * scale,
-                "EXIT",
-                Action::Exit,
-                scale,
-                pressed,
-            );
-            let status = format!("X:{} Y:{}", touch.0 as i32, touch.1 as i32);
-            gles.text(
-                &status,
-                margin,
-                height as f32 - 36.0 * scale,
-                1.3 * scale,
-                muted,
-            );
+            add_button(gles, buttons, margin, 118.0 * scale, full_width, 48.0 * scale,
+                "ABOUT", Action::About, scale, pressed);
+            add_button(gles, buttons, margin, 182.0 * scale, full_width, 48.0 * scale,
+                "HELP", Action::Help, scale, pressed);
+            add_button(gles, buttons, margin, 246.0 * scale, full_width, 48.0 * scale,
+                "EXIT", Action::Exit, scale, pressed);
         }
         Screen::About => {
-            gles.text("ABOUT", margin, 30.0 * scale, 2.2 * scale, white);
-            gles.text("BUILT ENTIRELY IN RUST", margin, 80.0 * scale, 1.3 * scale, white);
-            gles.text("EGL GLES2 RENDERER", margin, 106.0 * scale, 1.3 * scale, muted);
-            gles.text("ANDROID NATIVE ACTIVITY", margin, 132.0 * scale, 1.3 * scale, muted);
-            add_button(
-                gles,
-                buttons,
-                margin,
-                height as f32 - 90.0 * scale,
-                full_width,
-                46.0 * scale,
-                "BACK",
-                Action::Back,
-                scale,
-                pressed,
-            );
+            let mut y = 112.0 * scale;
+            y = text_wrapped(gles, "BUILT ENTIRELY IN RUST", content_x, y, content_width,
+                1.3 * scale, white, 26.0 * scale);
+            y = text_wrapped(gles, "EGL GLES2 RENDERER", content_x, y, content_width,
+                1.3 * scale, accent, 26.0 * scale);
+            text_wrapped(gles, "ANDROID NATIVE ACTIVITY", content_x, y, content_width,
+                1.3 * scale, muted, 26.0 * scale);
+            add_button(gles, buttons, margin, height as f32 - 150.0 * scale, full_width,
+                46.0 * scale, "BACK", Action::Back, scale, pressed);
         }
         Screen::Help => {
-            gles.text("HELP", margin, 30.0 * scale, 2.2 * scale, white);
-            gles.text("TOUCH BUTTON TO SELECT", margin, 80.0 * scale, 1.3 * scale, white);
-            gles.text("TOUCH SHOWS X Y", margin, 106.0 * scale, 1.3 * scale, muted);
-            add_button(
-                gles,
-                buttons,
-                margin,
-                height as f32 - 90.0 * scale,
-                full_width,
-                46.0 * scale,
-                "BACK",
-                Action::Back,
-                scale,
-                pressed,
-            );
+            let mut y = 112.0 * scale;
+            y = text_wrapped(gles, "TOUCH BUTTON TO SELECT", content_x, y, content_width,
+                1.3 * scale, white, 26.0 * scale);
+            text_wrapped(gles, "TOUCH SHOWS X Y", content_x, y, content_width,
+                1.3 * scale, muted, 26.0 * scale);
+            add_button(gles, buttons, margin, height as f32 - 150.0 * scale, full_width,
+                46.0 * scale, "BACK", Action::Back, scale, pressed);
         }
     }
+
+    // Status bar.
+    gles.rect(margin, height as f32 - 70.0 * scale, full_width, 1.5 * scale,
+        [0.18, 0.32, 0.50, 1.0]);
+    let status = format!(
+        "{} FPS {}X{} X:{} Y:{}",
+        fps, width, height, touch.0 as i32, touch.1 as i32
+    );
+    gles.text(&status, margin, height as f32 - 56.0 * scale, 1.15 * scale, muted);
     gles.end();
 }
 
@@ -551,6 +554,9 @@ fn android_main(app: AndroidApp) {
     let mut touch: (f32, f32) = (0.0, 0.0);
     let mut buttons: Vec<Button> = Vec::new();
     let mut first_frame = true;
+    let mut fps = 0u32;
+    let mut frames = 0u32;
+    let mut fps_tick = Instant::now();
 
     while !terminate {
         // Poll berkala supaya UI tetap ter-render walau tidak ada event sentuh
@@ -643,7 +649,14 @@ fn android_main(app: AndroidApp) {
                     first_frame = false;
                     log_info(&format!("frame pertama {}x{}", w, h));
                 }
-                draw_ui(gles, w.max(1), h.max(1), screen, pressed, touch, &mut buttons);
+                frames += 1;
+                let now = Instant::now();
+                if now.duration_since(fps_tick) >= Duration::from_secs(1) {
+                    fps = frames;
+                    frames = 0;
+                    fps_tick = now;
+                }
+                draw_ui(gles, w.max(1), h.max(1), screen, pressed, touch, fps, &mut buttons);
             }
         }
     }
