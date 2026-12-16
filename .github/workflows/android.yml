@@ -99,6 +99,17 @@ jobs:
             app_mojo/src/main/jniLibs/arm64-v8a/
           cp target-native/armv7-linux-androideabi/release/libmojo_native_activity.so \
             app_mojo/src/main/jniLibs/armeabi-v7a/
+      - name: Verify Rust NativeActivity symbols
+        run: |
+          # Pastikan android_main benar-benar diekspor dan EGL/GLES dipakai,
+          # bukan cuma stub yang lolos build.
+          for so in app_mojo/src/main/jniLibs/*/libmojo_native_activity.so; do
+            echo "== $so =="
+            readelf --dyn-syms --wide "$so" > "$RUNNER_TEMP/native.syms"
+            grep -E 'android_main' "$RUNNER_TEMP/native.syms"
+            grep -E 'UND +eglInitialize' "$RUNNER_TEMP/native.syms"
+            grep -E 'UND +glClearColor' "$RUNNER_TEMP/native.syms"
+          done
       - name: Create out directory
         run: mkdir out
       - name: Build Publishing .aab
