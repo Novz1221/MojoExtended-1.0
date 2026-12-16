@@ -117,7 +117,7 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
         });
 
         mFpsPosButton.setOnClickListener(v -> {
-            String[] labels = getResources().getStringArray(R.array.fps_positions);
+            String[] labels = mDialogContent.getResources().getStringArray(R.array.fps_positions);
             LauncherPreferences.PREF_FPS_POS = (LauncherPreferences.PREF_FPS_POS + 1) % labels.length;
             LauncherPreferences.DEFAULT_PREF.edit()
                     .putInt("fpsOverlayPos", LauncherPreferences.PREF_FPS_POS).apply();
@@ -126,7 +126,7 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
         });
 
         mFpsSizeButton.setOnClickListener(v -> {
-            String[] labels = getResources().getStringArray(R.array.fps_sizes);
+            String[] labels = mDialogContent.getResources().getStringArray(R.array.fps_sizes);
             LauncherPreferences.PREF_FPS_SIZE = (LauncherPreferences.PREF_FPS_SIZE + 1) % labels.length;
             LauncherPreferences.DEFAULT_PREF.edit()
                     .putInt("fpsOverlaySize", LauncherPreferences.PREF_FPS_SIZE).apply();
@@ -244,12 +244,12 @@ public abstract class QuickSettingSideDialog extends com.kdt.SideDialogView {
     }
 
     private void refreshFpsLabels() {
-        String[] positions = getResources().getStringArray(R.array.fps_positions);
-        String[] sizes = getResources().getStringArray(R.array.fps_sizes);
+        String[] positions = mDialogContent.getResources().getStringArray(R.array.fps_positions);
+        String[] sizes = mDialogContent.getResources().getStringArray(R.array.fps_sizes);
         int pos = Math.max(0, Math.min(positions.length - 1, LauncherPreferences.PREF_FPS_POS));
         int size = Math.max(0, Math.min(sizes.length - 1, LauncherPreferences.PREF_FPS_SIZE));
-        mFpsPosButton.setText(getString(R.string.fps_position_label, positions[pos]));
-        mFpsSizeButton.setText(getString(R.string.fps_size_label, sizes[size]));
+        mFpsPosButton.setText(mDialogContent.getContext().getString(R.string.fps_position_label, positions[pos]));
+        mFpsSizeButton.setText(mDialogContent.getContext().getString(R.string.fps_size_label, sizes[size]));
     }
 
     private void removeListeners() {
