@@ -262,7 +262,7 @@ fn android_main(app: AndroidApp) {
                     }
                 }
             }
-            PollEvent::Main(MainEvent::Destroy) | PollEvent::Main(MainEvent::Terminate) => {
+            PollEvent::Main(MainEvent::Destroy) => {
                 terminate = true;
             }
             _ => {}
