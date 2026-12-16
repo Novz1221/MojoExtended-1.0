@@ -1,5 +1,7 @@
 package git.artdeell.mojo.social;
 
+import git.artdeell.mojo.utils.RustCore;
+
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
@@ -101,6 +103,8 @@ public final class LyricsClient {
     }
 
     public static String keyOf(String title, String artist, long durMs) {
+        String nativeKey = RustCore.lyricsKey(title, artist, durMs);
+        if (nativeKey != null) return nativeKey;
         return (title + "|" + artist + "|" + (durMs / 1000)).toLowerCase();
     }
 
@@ -112,6 +116,8 @@ public final class LyricsClient {
         if (durMs > 0) q.append("&duration=").append(durMs / 1000);
         String body = http(q.toString());
         if (body != null) {
+            String picked = RustCore.lyricsPick(body, durMs);
+            if (picked != null) return picked.isEmpty() ? null : picked;
             String s = new JSONObject(body).optString("syncedLyrics", "");
             if (!s.isEmpty() && !s.equals("null")) return s;
         }
@@ -122,6 +128,8 @@ public final class LyricsClient {
         if (cleanTitle.isEmpty()) cleanTitle = title;
         body = http("search?track_name=" + enc(cleanTitle) + "&artist_name=" + enc(firstArtist));
         if (body == null) return null;
+        String picked = RustCore.lyricsPick(body, durMs);
+        if (picked != null) return picked.isEmpty() ? null : picked;
         JSONArray arr = new JSONArray(body);
         String best = null;
         long bestDiff = Long.MAX_VALUE;
@@ -172,6 +180,8 @@ public final class LyricsClient {
     }
 
     private String readDisk(String key) {
+        String nativeLrc = RustCore.lyricsRead(dir.getAbsolutePath(), key);
+        if (nativeLrc != null) return nativeLrc.isEmpty() ? null : nativeLrc;
         File f = fileFor(key);
         if (!f.isFile()) return null;
         try (FileInputStream in = new FileInputStream(f)) {
@@ -189,6 +199,8 @@ public final class LyricsClient {
     }
 
     private void writeDisk(String key, String lrc) {
+        Boolean nativeResult = RustCore.lyricsWrite(dir.getAbsolutePath(), key, lrc);
+        if (nativeResult != null) return;
         try {
             if (!dir.isDirectory() && !dir.mkdirs()) return;
             try (FileOutputStream out = new FileOutputStream(fileFor(key))) {

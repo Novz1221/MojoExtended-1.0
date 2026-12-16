@@ -447,6 +447,34 @@ public final class RustCore {
         }
     }
 
+    // --- LyricsClient: kunci/cache disk & pilih hasil LRCLIB ---
+
+    public static String lyricsKey(String title, String artist, long durationMs) {
+        byte[] result = query(41, title + "\0" + artist + "\0" + durationMs);
+        return result == null ? null : new String(result, StandardCharsets.UTF_8);
+    }
+
+    /** @return isi lirik, "" bila tidak ada cache, null bila Rust tidak tersedia. */
+    public static String lyricsRead(String dir, String key) {
+        byte[] result = query(42, dir + "\0" + key);
+        return result == null ? null : new String(result, StandardCharsets.UTF_8);
+    }
+
+    public static Boolean lyricsWrite(String dir, String key, String lrc) {
+        byte[] result = query(43, dir + "\0" + key + "\0" + lrc);
+        if (result == null) return null;
+        String value = new String(result, StandardCharsets.UTF_8);
+        if ("1".equals(value)) return true;
+        if ("0".equals(value)) return false;
+        return null;
+    }
+
+    /** @return lirik terpilih, "" bila tidak ada, null bila Rust tidak tersedia. */
+    public static String lyricsPick(String body, long durationMs) {
+        byte[] result = query(44, body + "\0" + durationMs);
+        return result == null ? null : new String(result, StandardCharsets.UTF_8);
+    }
+
     /** Versi individual + inheritsFrom sudah digabung Rust; objek dibangun tanpa Gson. */
     public static JVersionList.Version versionFile(String path, boolean skipInheriting) {
         byte[] data = query(9, path + '\0' + (skipInheriting ? '1' : '0'));
