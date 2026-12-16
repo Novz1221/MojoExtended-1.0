@@ -38,6 +38,10 @@ public class CheckFileOnDiskTask extends DownloaderTask {
     private boolean checkFile() throws IOException {
         File localFile = mMetadata.path;
         if(!localFile.exists()) return false;
+        // File 0 byte biasanya sisa download yang gagal (mis. respons 404).
+        // Jangan dianggap valid, atau jar library (mis. fabric-loader) tidak
+        // pernah diunduh ulang dan class di dalamnya tidak pernah ketemu.
+        if(localFile.length() == 0) return false;
         if(!LauncherPreferences.PREF_VERIFY_FILES) return true;
         if(mMetadata.size != -1) {
             if(mMetadata.size != localFile.length()) return false;

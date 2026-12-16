@@ -14,6 +14,10 @@ public class DependentLibrary {
     public MavenName name;
     public LibraryDownloads downloads;
     public String url;
+    // sha1/size di level library (tanpa blok downloads.artifact), dipakai profil
+    // Fabric/Quilt. Tanpa ini file stale/kosong tidak pernah terdeteksi.
+    public String sha1;
+    public long size = -1;
     public transient boolean replaced = false;
     public Map<String, String> natives;
     public ExtractSettings extract;

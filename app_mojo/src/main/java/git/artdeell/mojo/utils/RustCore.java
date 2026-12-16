@@ -362,6 +362,8 @@ public final class RustCore {
                 // Dipakai MoJsonDownloader.processRawLibrary untuk library yang
                 // tidak punya downloads.artifact, seperti fabric-loader.
                 library.url = nullable();
+                library.sha1 = nullable();
+                library.size = longValue(-1);
                 LibraryArtifact artifact = artifact();
                 if (artifact.sha1 != null || artifact.url != null || artifact.path != null || artifact.size != -1) {
                     library.downloads = new DependentLibrary.LibraryDownloads(artifact);

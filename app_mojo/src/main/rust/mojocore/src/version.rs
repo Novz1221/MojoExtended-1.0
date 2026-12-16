@@ -137,6 +137,10 @@ pub fn object(json: &str) -> Option<Vec<u8>> {
         // URL ini; kalau hilang, Java fallback ke libraries.minecraft.net dan
         // jar Fabric tidak pernah terunduh -> KnotClientNotFound.
         put(&mut out, text(lib.get("url")));
+        // sha1/size di level library (profil Fabric/Quilt) dipakai Java untuk
+        // memverifikasi jar "raw" yang tidak punya downloads.artifact.
+        put(&mut out, text(lib.get("sha1")));
+        put(&mut out, &number(lib.get("size")));
         let downloads = lib.get("downloads");
         put_artifact(&mut out, downloads.and_then(|d| d.get("artifact")));
         put_rules(&mut out, lib.get("rules").and_then(Value::as_array));
@@ -212,10 +216,13 @@ mod tests {
         // Library Fabric memiliki "url" di level library (tanpa downloads.artifact).
         // Field ini wajib sampai ke Java agar jar diunduh dari maven.fabricmc.net.
         let json = r#"{"id":"fabric-loader-0.20.1-26.3","libraries":[
-            {"name":"net.fabricmc:fabric-loader:0.20.1","url":"https://maven.fabricmc.net/"}]}"#;
+            {"name":"net.fabricmc:fabric-loader:0.20.1","url":"https://maven.fabricmc.net/",
+             "sha1":"abc123","size":987}]}"#;
         let out = object(json).unwrap();
         let fields: Vec<&str> = std::str::from_utf8(&out).unwrap().split('\0').collect();
         assert!(fields.iter().any(|f| *f == "net.fabricmc:fabric-loader:0.20.1"));
         assert!(fields.iter().any(|f| *f == "https://maven.fabricmc.net/"));
+        assert!(fields.iter().any(|f| *f == "abc123"));
+        assert!(fields.iter().any(|f| *f == "987"));
     }
 }

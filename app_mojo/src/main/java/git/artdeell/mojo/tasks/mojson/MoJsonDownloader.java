@@ -398,7 +398,7 @@ public class MoJsonDownloader extends Downloader {
         scheduleDownload(targetPath, DownloadMirror.DOWNLOAD_CLASS_LIBRARIES, downloadUrl, null, -1);
     }
 
-    private void submitBareLibrary(String path, String baseUrl) throws PresentableException {
+    private void submitBareLibrary(String path, String baseUrl, String sha1, long size) throws PresentableException {
         File artifactPath = new File(Tools.DIR_HOME_LIBRARY, path);
         if(!mClassPath.add(artifactPath)) {
             Log.w("MoJsonDownloader", "Repeated classpath entry "+ path +" skipped");
@@ -406,7 +406,7 @@ public class MoJsonDownloader extends Downloader {
         }
         scheduleDownload(artifactPath,
                 DownloadMirror.DOWNLOAD_CLASS_LIBRARIES,
-                baseUrl + path, null, -1
+                baseUrl + path, sha1, size
         );
     }
 
@@ -467,7 +467,7 @@ public class MoJsonDownloader extends Downloader {
         String baseUrl = library.url;
         if(baseUrl != null) baseUrl = baseUrl.replace("http://","https://");
         else baseUrl = "https://libraries.minecraft.net/";
-        submitBareLibrary(path, baseUrl);
+        submitBareLibrary(path, baseUrl, library.sha1, library.size);
     }
 
     private void preCreateAssetDirs(File basePath) throws PresentableException {

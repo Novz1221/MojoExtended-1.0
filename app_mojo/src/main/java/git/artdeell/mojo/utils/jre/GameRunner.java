@@ -258,6 +258,13 @@ public class GameRunner {
             classpath[i] = null;
         }
         launchClassPath.trimToSize();
+        // Diagnosa: pastikan library mod loader (mis. fabric-loader) benar-benar
+        // masuk classpath dan filenya tidak kosong.
+        for (String entryPath : launchClassPath) {
+            File entry = new File(entryPath);
+            Log.i("GameRunner", "Classpath: " + entryPath
+                    + (entry.exists() ? (entry.length() == 0 ? " (EMPTY!)" : "") : " (MISSING!)"));
+        }
 
         List<String> javaArgList = new ArrayList<>();
 
