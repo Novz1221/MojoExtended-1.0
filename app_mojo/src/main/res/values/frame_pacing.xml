@@ -1,7 +1,7 @@
 <resources>
     <string name="rust_pacing_title">Rust Frame Pacing (EGL, VSync off)</string>
     <string name="rust_pacing_off">Off</string>
-    <string name="rust_pacing_help_title">? Rust Frame Pacing</string>
+    <string name="rust_pacing_help_title">\? Rust Frame Pacing</string>
     <string name="rust_pacing_help_summary">Tap to read what it does</string>
     <string name="rust_pacing_help_message">Frame pacing is a &quot;traffic guard&quot; that sets the rhythm for sending pictures from the game to the screen.\n\nThink of the game as a drawing worker and the screen as a customer who picks up a picture 60 times per second. If pictures arrive too fast they pile up and motion becomes jittery. If they arrive too slowly there are empty gaps.\n\nRust Frame Pacing sends one picture at the right time (for example every 16.7 ms at 60 FPS). If a frame is late, Rust does not chase it, so there is no burst of pictures that makes stuttering worse.\n\nGood points: very cheap, one rule shared by GLFW and SDL, and no JNI call per frame.\n\nLimits: its sleep timer is not as exact as the device VSync, so a little jitter can remain; a new FPS value takes effect after the screen size changes.\n\nPick Off if the game already feels smooth, or choose an FPS value that matches your screen.</string>
     <string-array name="rust_pacing_labels" translatable="false">

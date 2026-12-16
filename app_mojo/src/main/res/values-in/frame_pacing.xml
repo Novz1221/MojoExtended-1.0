@@ -1,7 +1,7 @@
 <resources>
     <string name="rust_pacing_title">Rust Frame Pacing (EGL, VSync mati)</string>
     <string name="rust_pacing_off">Nonaktif</string>
-    <string name="rust_pacing_help_title">? Rust Frame Pacing</string>
+    <string name="rust_pacing_help_title">\? Rust Frame Pacing</string>
     <string name="rust_pacing_help_summary">Ketuk untuk membaca penjelasannya</string>
     <string name="rust_pacing_help_message">Frame pacing adalah &quot;satpam&quot; yang mengatur ritme pengiriman gambar dari game ke layar.\n\nBayangkan game sebagai tukang gambar dan layar sebagai pelanggan yang mengambil gambar 60 kali per detik. Kalau gambar dikirim terlalu cepat, gambar menumpuk dan gerakan jadi tersendat. Kalau terlalu lambat, muncul jeda kosong.\n\nRust Frame Pacing mengirim satu gambar tepat pada waktunya (misalnya setiap 16,7 milidetik untuk 60 FPS). Kalau ada frame yang telat, Rust tidak mengejarnya, supaya tidak terjadi ledakan gambar yang membuat makin patah.\n\nKelebihannya: sangat ringan, satu aturan untuk GLFW dan SDL, serta tidak ada panggilan JNI tiap frame.\n\nKekurangannya: jam tidurnya tidak sepresisi VSync perangkat, jadi masih bisa ada sedikit goyangan; nilai FPS baru berlaku setelah ukuran layar berubah.\n\nPilih Nonaktif kalau game sudah terasa halus, atau pilih nilai FPS yang sesuai layar kamu.</string>
 </resources>
