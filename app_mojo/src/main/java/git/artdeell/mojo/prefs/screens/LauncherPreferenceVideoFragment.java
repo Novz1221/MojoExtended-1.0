@@ -71,6 +71,19 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
         requirePreference("rust_frame_pacing", ListPreference.class)
                 .setVisible(git.artdeell.mojo.utils.RustCore.available);
 
+        Preference pacingHelp = findPreference("rust_pacing_help");
+        if (pacingHelp != null) {
+            pacingHelp.setVisible(git.artdeell.mojo.utils.RustCore.available);
+            pacingHelp.setOnPreferenceClickListener(preference -> {
+                new AlertDialog.Builder(requireContext())
+                        .setTitle(R.string.rust_pacing_help_title)
+                        .setMessage(R.string.rust_pacing_help_message)
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show();
+                return true;
+            });
+        }
+
         // Show ANGLE switch only if AnglePlugin is available
         if(hasAngle == null) {
             GLESProvider provider = GLESProvider.getGlesProvider(getContext(), true);
