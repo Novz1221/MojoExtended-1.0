@@ -79,9 +79,9 @@ mod tests {
         assert_eq!(value_by_index(17), Some(29)); // A
         assert_eq!(index_by_value(29), 17);
         assert_eq!(value_by_index(104), Some(161)); // NUMPAD_EQUALS
-        // Slot terakhir yang bernilai 0 mengganggu binary search untuk 161,
-        // persis seperti perilaku Arrays.binarySearch di Java.
-        assert_eq!(index_by_value(161), 0);
+        // Binary search manual ini mengikuti Arrays.binarySearch di Java,
+        // termasuk penemuan nilai di dekat akhir array.
+        assert_eq!(index_by_value(161), 104);
         assert_eq!(index_by_value(9999), 0);
     }
 

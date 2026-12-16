@@ -137,8 +137,9 @@ mod tests {
         let good = valid_base64();
         let bundle = format!("a.tar.xz:{}\nmalformed\nb.tar.xz:{}\nc.tar.xz:YWJj\n", good, good);
         let decoded = decode_bundle(&bundle);
+        // split() Rust menyimpan field trailing kosong (Java membuangnya).
         let fields: Vec<&str> = std::str::from_utf8(&decoded).unwrap().split('\0').collect();
-        assert_eq!(fields.len(), 4);
+        assert_eq!(fields.len(), 5);
         assert_eq!(fields[0], "a.tar.xz");
         assert_eq!(fields[2], "b.tar.xz");
         assert_eq!(fields[1].len(), 1024);
