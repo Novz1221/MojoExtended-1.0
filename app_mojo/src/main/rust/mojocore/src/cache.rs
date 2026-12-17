@@ -103,11 +103,16 @@ fn parse_history(json: &str) -> Option<Vec<u8>> {
 pub fn op(kind: u8, input: &str) -> Option<Vec<u8>> {
     match kind {
         0 | 1 => {
-            let (path, mtime) = input.split_once('\0')?;
-            let mtime: i64 = mtime.parse().ok()?;
+            let fields: Vec<&str> = input.split('\0').collect();
+            let path = fields.first()?;
+            // Kunci cache memakai mtime milidetik + ukuran, bukan detik.
+            // Dua penulisan dalam satu detik yang sama tidak boleh mengembalikan isi lama.
+            let version: i64 = fields.get(1)?.parse().ok()?;
+            let size: i64 = fields.get(2)?.parse().ok()?;
+            let stamp = version.wrapping_mul(1_000_003).wrapping_add(size);
             match kind {
-                0 => cached(&format!("options\0{}", path), mtime, || read_options(path)),
-                _ => cached(&format!("mods\0{}", path), mtime, || read_mods(path)),
+                0 => cached(&format!("options\0{}", path), stamp, || read_options(path)),
+                _ => cached(&format!("mods\0{}", path), stamp, || read_mods(path)),
             }
         }
         2 => {

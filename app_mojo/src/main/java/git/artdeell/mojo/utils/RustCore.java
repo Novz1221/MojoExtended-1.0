@@ -87,13 +87,15 @@ public final class RustCore {
     /** options.txt yang di-cache Rust; pasangan key\0value, null bila Rust tidak tersedia. */
     public static String[] cachedOptions(File file) {
         if (!available || file == null) return null;
-        return records(37, file.getAbsolutePath() + '\0' + (file.lastModified() / 1000));
+        return records(37, file.getAbsolutePath() + '\0' + file.lastModified() + '\0' + file.length());
     }
 
     /** Daftar mod yang di-cache Rust; null bila Rust tidak tersedia. */
     public static String[] cachedMods(File dir) {
         if (!available || dir == null) return null;
-        return records(38, dir.getAbsolutePath() + '\0' + (dir.lastModified() / 1000));
+        String[] files = dir.list();
+        int count = files == null ? 0 : files.length;
+        return records(38, dir.getAbsolutePath() + '\0' + dir.lastModified() + '\0' + count);
     }
 
     /** Playlist: 5 field per lagu (id, title, artist, thumb, duration). */

@@ -3,7 +3,9 @@ import static git.artdeell.mojo.CallbackBridge.windowHeight;
 import static git.artdeell.mojo.CallbackBridge.windowWidth;
 
 import android.os.Build;
+import android.os.Handler;
 import android.os.FileObserver;
+import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -27,6 +29,17 @@ public class MCOptionUtils {
     private static final ArrayList<WeakReference<MCOptionListener>> sOptionListeners = new ArrayList<>();
     private static FileObserver sFileObserver;
     private static String sOptionFolderPath = null;
+    private static final Handler sReloadHandler = new Handler(Looper.getMainLooper());
+    private static final Runnable sReloadRunnable = () -> {
+        load();
+        notifyListeners();
+    };
+
+    /** Minecraft menulis options.txt bertahap; tunggu sebentar supaya tidak membaca file setengah jadi. */
+    private static void scheduleReload() {
+        sReloadHandler.removeCallbacks(sReloadRunnable);
+        sReloadHandler.postDelayed(sReloadRunnable, 300);
+    }
     public interface MCOptionListener {
         /** Called when an option is changed. Don't know which one though */
         void onOptionChanged();
@@ -144,16 +157,14 @@ public class MCOptionUtils {
             sFileObserver = new FileObserver(new File(sOptionFolderPath + "/options.txt"), FileObserver.MODIFY) {
                 @Override
                 public void onEvent(int i, @Nullable String s) {
-                    MCOptionUtils.load();
-                    notifyListeners();
+                    scheduleReload();
                 }
             };
         }else{
             sFileObserver = new FileObserver(sOptionFolderPath + "/options.txt", FileObserver.MODIFY) {
                 @Override
                 public void onEvent(int i, @Nullable String s) {
-                    MCOptionUtils.load();
-                    notifyListeners();
+                    scheduleReload();
                 }
             };
         }
