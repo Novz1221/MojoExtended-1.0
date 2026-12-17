@@ -68,14 +68,8 @@ public class MCOptionUtils {
 
         sParameterMap.clear();
 
-        String[] cached = RustCore.cachedOptions(optionFile);
-        if (cached != null) {
-            for (int i = 0; i + 1 < cached.length; i += 2) {
-                sParameterMap.put(cached[i], cached[i + 1]);
-            }
-            return;
-        }
-
+        // Baca langsung dari file. Jalur cache Rust pernah mengembalikan isi
+        // kosong dan membuat save() menimpa seluruh pengaturan.
         try {
             BufferedReader reader = new BufferedReader(new FileReader(optionFile));
             String line;
@@ -121,6 +115,28 @@ public class MCOptionUtils {
     }
 
     public static void save() {
+        // Jangan pernah menimpa options.txt dengan map kosong: itu yang membuat
+        // semua pengaturan kembali ke default saat load() gagal membaca file.
+        if (sParameterMap.isEmpty()) {
+            Log.w(Tools.APP_NAME, "Refusing to save empty options.txt (load likely failed)");
+            return;
+        }
+        // Gabungkan kunci yang ada di file tapi tidak ada di memori, supaya
+        // map yang belum lengkap tidak menghapus pengaturan lain.
+        File current = new File(sOptionFolderPath, "options.txt");
+        if (current.isFile()) {
+            try (BufferedReader reader = new BufferedReader(new FileReader(current))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    int colon = line.indexOf(':');
+                    if (colon < 0) continue;
+                    String key = line.substring(0, colon);
+                    if (!sParameterMap.containsKey(key)) {
+                        sParameterMap.put(key, line.substring(colon + 1));
+                    }
+                }
+            } catch (IOException ignored) { }
+        }
         StringBuilder result = new StringBuilder();
         for(String key : sParameterMap.keySet())
             result.append(key)
@@ -129,9 +145,9 @@ public class MCOptionUtils {
                     .append('\n');
 
         try {
-            sFileObserver.stopWatching();
+            if (sFileObserver != null) sFileObserver.stopWatching();
             Tools.write(sOptionFolderPath + "/options.txt", result.toString());
-            sFileObserver.startWatching();
+            if (sFileObserver != null) sFileObserver.startWatching();
         } catch (IOException e) {
             Log.w(Tools.APP_NAME, "Could not save options.txt", e);
         }
