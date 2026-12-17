@@ -29,7 +29,6 @@ import git.artdeell.mojo.utils.GpuUtils;
 import git.artdeell.mojo.utils.GameOptionsUtils;
 import git.artdeell.mojo.utils.JREUtils;
 import git.artdeell.mojo.utils.JSONUtils;
-import git.artdeell.mojo.utils.MCOptionUtils;
 import git.artdeell.mojo.utils.OldVersionsUtils;
 import git.artdeell.mojo.utils.plugins.LibraryPlugin;
 
@@ -78,41 +77,6 @@ public class GameRunner {
             if(name.contains("angelica")) return true;
         }
         return false;
-    }
-
-    /**
-     * Initialize OpenGL and do checks to see if the GPU of the device is affected by the render
-     * distance issue.
-
-     * Currently only checks whether the user has an Adreno GPU capable of OpenGL ES 3.
-
-     * This issue is caused by a very severe limit on the amount of GL buffer names that could be allocated
-     * by the Adreno properietary GLES driver.
-
-     * @return whether the GPU is affected by the Large Thin Wrapper render distance issue on vanilla
-     */
-
-    private static boolean affectedByRenderDistanceIssue(JVersionList.Version version) throws ParseException {
-        if(LauncherPreferences.PREF_USE_ANGLE) return false;
-        GpuUtils.GLInfo info = GpuUtils.getGlInfo();
-        return info.isAdreno() &&
-                info.glesMajorVersion >= 3 &&
-                // 1.21.5 fixes the RD issue, released on march 25 2025
-                DateUtils.dateBefore(DateUtils.getOriginalReleaseDate(version), 2025, 2, 25);
-    }
-
-    private static boolean checkRenderDistance(JVersionList.Version version, File gamedir) throws ParseException {
-        if(!affectedByRenderDistanceIssue(version)) return false;
-        if(hasSodium(gamedir)) return false;
-        try {
-            MCOptionUtils.load();
-        }catch (Exception e) {
-            Log.e("Tools", "Failed to load config", e);
-        }
-        int renderDistance = GameOptionsUtils.parseIntDefault(MCOptionUtils.get("renderDistance"),12);
-        // 7 is the render distance "magic number" above which MC creates too many buffers
-        // for Adreno's OpenGL ES implementation
-        return renderDistance > 7;
     }
 
     private static boolean isGl4esCompatible(JVersionList.Version version) throws Exception{
@@ -217,17 +181,7 @@ public class GameRunner {
 
         boolean isLtw = renderer instanceof GLESRenderSpec.LTWRenderSpec;
 
-        if(isLtw && checkRenderDistance(versionInfo, gamedir)) {
-            if(showDialog(activity, R.string.ltw_render_distance_warning_msg)) return;
-            // If the code goes here, it means that the user clicked "OK". Fix the render distance.
-            try {
-                MCOptionUtils.set("renderDistance", "7");
-                MCOptionUtils.save();
-            }catch (Exception e) {
-                Log.e("Tools", "Failed to fix render distance setting", e);
-            }
-        }
-
+        // Render distance tidak lagi dipaksa ke 7; pengguna bebas mengaturnya.
         GameOptionsUtils.fixOptions(isLtw);
 
         if(isLtw && GpuUtils.getGlInfo().forcedMsaa) {
