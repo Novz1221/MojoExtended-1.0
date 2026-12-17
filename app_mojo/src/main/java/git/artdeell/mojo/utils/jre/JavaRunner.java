@@ -244,6 +244,11 @@ public class JavaRunner {
                 case "-XX:+UseLargePages":
                     iterator.remove();
                     break;
+                case "-XX:-ClassUnloading":
+                    // Keep class unloading enabled. Disabling it increases
+                    // metaspace pressure during long Minecraft sessions.
+                    iterator.remove();
+                    break;
                 case "-cp":
                     // remove classpath and the next argument (which is either garbage or pointless classpath definition)
                     iterator.remove();
