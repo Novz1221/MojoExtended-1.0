@@ -1,0 +1,98 @@
+plugins {
+    id 'java-library'
+    id 'org.jetbrains.kotlin.jvm' version '2.4.21'
+}
+
+// Mesin ekstraksi musik (innertubex + ktor) tidak dibundel di APK.
+// Modul ini di-build menjadi classes.dex terpisah yang diunduh launcher saat menu musik dipakai.
+
+repositories {
+    google()
+    mavenCentral()
+    maven { url 'https://jitpack.io' }
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+def sdkDir = providers.environmentVariable('ANDROID_HOME')
+        .orElse(providers.environmentVariable('ANDROID_SDK_ROOT'))
+        .orNull
+
+def androidJar = null
+if (sdkDir != null) {
+    def platforms = new File(sdkDir, 'platforms')
+    if (platforms.isDirectory()) {
+        androidJar = platforms.listFiles()
+                .findAll { it.isDirectory() && it.name.startsWith('android-') }
+                .sort { a, b ->
+                    def na = a.name.replace('android-', '').toIntegerOrNull() ?: 0
+                    def nb = b.name.replace('android-', '').toIntegerOrNull() ?: 0
+                    nb <=> na
+                }
+                .collect { new File(it, 'android.jar') }
+                .find { it.isFile() }
+    }
+}
+
+def d8 = null
+if (sdkDir != null) {
+    def buildTools = new File(sdkDir, 'build-tools')
+    if (buildTools.isDirectory()) {
+        d8 = buildTools.listFiles()
+                .findAll { it.isDirectory() }
+                .sort { a, b -> b.name <=> a.name }
+                .collect { new File(it, 'd8') }
+                .find { it.isFile() }
+    }
+}
+
+dependencies {
+    if (androidJar != null) {
+        compileOnly files(androidJar)
+    }
+
+    implementation 'com.github.MetrolistGroup.innertubex:innertubex:v0.10.0'
+    implementation 'io.ktor:ktor-client-core:3.1.2'
+    implementation 'io.ktor:ktor-client-okhttp:3.1.2'
+    implementation 'io.ktor:ktor-client-content-negotiation:3.1.2'
+    implementation 'io.ktor:ktor-client-encoding:3.1.2'
+    implementation 'io.ktor:ktor-serialization-kotlinx-json:3.1.2'
+    implementation 'org.brotli:dec:0.1.2'
+}
+
+tasks.register('buildMusicDex', Exec) {
+    group = 'music'
+    description = 'Dexkan mesin musik menjadi classes.dex untuk diunduh saat runtime'
+    dependsOn tasks.named('jar')
+
+    def outDir = layout.buildDirectory.dir('music-dex').get().asFile
+    def dexFile = new File(outDir, 'classes.dex')
+    outputs.file(dexFile)
+
+    doFirst {
+        if (androidJar == null || d8 == null) {
+            throw new GradleException('Android SDK (android.jar dan d8) tidak ditemukan. Set ANDROID_HOME.')
+        }
+        outDir.mkdirs()
+    }
+
+    doFirst {
+        def classpath = configurations.runtimeClasspath.files.collect { it.absolutePath }.join(':')
+        def moduleJar = tasks.named('jar').get().archiveFile.get().asFile.absolutePath
+        commandLine d8.absolutePath,
+                '--output', outDir.absolutePath,
+                '--lib', androidJar.absolutePath,
+                '--classpath', classpath,
+                '--min-api', '24',
+                moduleJar
+    }
+}

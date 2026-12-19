@@ -119,6 +119,24 @@ jobs:
           gradle :app_mojo:bundleFullGplay
           mv app_mojo/build/outputs/bundle/fullGplay/app_mojo-full-gplay.aab out/app-gplay.aab
 
+      # Mesin musik Kotlin/innertubex dibangun terpisah menjadi dex. APK tidak membundelnya;
+      # launcher mengunduhnya dari release music-dex saat menu musik dibuka.
+      - name: Build music engine dex
+        run: |
+          gradle :music_dex:buildMusicDex
+          ls -l music_dex/build/music-dex/classes.dex
+          cp music_dex/build/music-dex/classes.dex out/music-engine.dex
+      - name: Publish music engine dex
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view music-dex -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create music-dex -R "$GITHUB_REPOSITORY" \
+              --title "Music engine dex" \
+              --notes "Dex mesin ekstraksi musik (innertubex + ktor) yang diunduh launcher saat runtime."
+          fi
+          gh release upload music-dex out/music-engine.dex --clobber -R "$GITHUB_REPOSITORY"
+
       # APK sekarang dipisah per arsitektur (arm64-v8a dan armeabi-v7a), jadi nama file
       # hasil build memuat nama arsitekturnya dan tidak ada lagi APK universal.
       - name: Build Debug .apk
