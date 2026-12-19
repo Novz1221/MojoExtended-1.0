@@ -54,6 +54,10 @@ If you are building on Windows:
 - [ ] Vintage Story support
 - [ ] Implement common native library standard
 
+[Recomanded Render](https://github.com/Novz1221/MGVr)
+
+[My Other Mod](https://github.com/Novz1221/WebDisplayExtended)
+
 ## Known Issues
 - Some physical mice may have very slow mouse speed
 - On Holy GL4ES, large texture atlases may be distorted (resulting in stretched/blocky textures in modpacks)
