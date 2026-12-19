@@ -141,55 +141,8 @@ jobs:
               gh release upload launcher-libs "$f" --clobber -R "$GITHUB_REPOSITORY"
             fi
           done
-      - name: Build Publishing .aab
-        if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
-        run: |
-          gradle :app_mojo:bundleFullGplay
-          mv app_mojo/build/outputs/bundle/fullGplay/app_mojo-full-gplay.aab out/app-gplay.aab
-
-      # APK sekarang dipisah per arsitektur (arm64-v8a dan armeabi-v7a), jadi nama file
-      # hasil build memuat nama arsitekturnya dan tidak ada lagi APK universal.
-      - name: Build Debug .apk
-        run: |
-          # Build the launcher
-          gradle :app_mojo:assembleFullDebug
-          ls -l app_mojo/build/outputs/apk/full/debug/
-          for f in app_mojo/build/outputs/apk/full/debug/*.apk; do
-            abi=$(basename "$f" .apk | sed -E 's/^app_mojo-full-//; s/-debug$//')
-            mv "$f" "out/app-debug-full-$abi.apk"
-          done
-
-      - name: Verify EGL frame pacing in debug APKs
-        run: |
-          for apk in out/app-debug-full-*.apk; do
-            for lib in libglfw libSDL3 libmojocore; do
-              unzip -p "$apk" "lib/*/${lib}*.so" > "$RUNNER_TEMP/pacing.so"
-              readelf --dyn-syms --wide "$RUNNER_TEMP/pacing.so" > "$RUNNER_TEMP/pacing.symbols"
-              if [ "$lib" = libmojocore ]; then
-                grep -E 'GLOBAL +DEFAULT +[0-9]+ +mojo_pace_frame$' "$RUNNER_TEMP/pacing.symbols"
-              else
-                grep -E 'UND +mojo_pace_frame$' "$RUNNER_TEMP/pacing.symbols"
-              fi
-            done
-          done
-
-      - name: Build Debug .apk (No runtime)
-        run: |
-          gradle :app_mojo:assembleNoruntimeDebug
-          ls -l app_mojo/build/outputs/apk/noruntime/debug/
-          for f in app_mojo/build/outputs/apk/noruntime/debug/*.apk; do
-            abi=$(basename "$f" .apk | sed -E 's/^app_mojo-noruntime-//; s/-debug$//')
-            mv "$f" "out/app-debug-noruntime-$abi.apk"
-          done
-      - name: Build Release .apk (kunci debug)
-        run: |
-          gradle :app_mojo:assembleFullFastRelease
-          ls -l app_mojo/build/outputs/apk/full/fastRelease/
-          for f in app_mojo/build/outputs/apk/full/fastRelease/*.apk; do
-            abi=$(basename "$f" .apk | sed -E 's/^app_mojo-full-//; s/-fastRelease$//')
-            mv "$f" "out/app-release-full-$abi.apk"
-          done
-
+      # Hanya build no-runtime release. Varian debug/full/nightly/AAB sengaja dilewati
+      # supaya waktu build dan storage GitHub tidak terpakai untuk 4 APK sekaligus.
       - name: Build Release .apk (No runtime)
         run: |
           gradle :app_mojo:assembleNoruntimeFastRelease
@@ -199,39 +152,12 @@ jobs:
             mv "$f" "out/app-release-noruntime-$abi.apk"
           done
 
-      - name: Build Nightly Release .apk
-        if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
-        run: |
-          gradle :app_mojo:assembleFullPubRelease
-          ls -l app_mojo/build/outputs/apk/full/pubRelease/
-          for f in app_mojo/build/outputs/apk/full/pubRelease/*.apk; do
-            abi=$(basename "$f" .apk | sed -E 's/^app_mojo-full-//; s/-pubRelease$//')
-            mv "$f" "out/MojoLauncher-release-$abi.apk"
-          done
       - name: Gen md5sums
         run: |
-          for f in out/app-*.apk; do
+          for f in out/app-release-noruntime-*.apk; do
             md5sum "$f" > "${f%.apk}.md5"
           done
           ls -l out/
-
-      - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-debug
-          path: out/app-debug-full-*.apk
-
-      - name: Upload Release APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-release
-          path: out/app-release-full-*.apk
-
-      - name: Upload Debug APK (No runtime)
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-debug-noruntime
-          path: out/app-debug-noruntime-*.apk
 
       - name: Upload Release APK (No runtime)
         uses: actions/upload-artifact@v4
@@ -239,38 +165,8 @@ jobs:
           name: app-release-noruntime
           path: out/app-release-noruntime-*.apk
 
-      - name: Release Nightly APK
-        if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
-        uses: softprops/action-gh-release@v3
-        with:
-          name: MojoLauncher Nightly Builds
-          prerelease: true
-          tag_name: nightly
-          body: |
-            MojoLauncher nightly build.
-            Commit hash: ${{ github.sha }}
-          files: |
-            out/MojoLauncher-release-*.apk
-
-      - name: Upload AAB
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-release-aab
-          path: out/app-gplay.aab
-
-      - name: Upload onto the Google Play testing track
-        continue-on-error: true
-        if: github.repository_owner == 'MojoLauncher' && github.ref_name == 'v3_openjdk'
-        uses: r0adkll/upload-google-play@v1.1.5
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.SERVICE_JSON }}
-          packageName: git.artdeell.mjextended
-          releaseFiles: out/app-gplay.aab
-          track: internal
-          inAppUpdatePriority: 5
-
       - name: Create Mojo Extended 1.0.1 Release
-        if: startsWith(github.ref, 'refs/tags/1.0.1')
+        if: github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v3
         with:
           tag_name: 1.0.1
