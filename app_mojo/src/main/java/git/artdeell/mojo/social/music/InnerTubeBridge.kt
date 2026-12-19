@@ -1,4 +1,4 @@
-package git.artdeell.mojo.musicdex
+package git.artdeell.mojo.social.music
 
 import android.content.Context
 import android.util.Log
@@ -19,7 +19,6 @@ import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
 import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.metrolist.innertubex.models.YouTubeLocale
-import git.artdeell.mojo.social.music.PoTokenProvider
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.compression.ContentEncoding
@@ -33,12 +32,15 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 /**
- * Mesin ekstraksi musik yang di-build terpisah menjadi dex dan diunduh saat runtime.
- * Dipanggil dari aplikasi lewat refleksi oleh InnerTubeBridge.
+ * Jembatan ke mesin ekstraksi Muzza: library innertubex (MetrolistGroup/innertubex).
+ * Isinya meniru utils/InnerTubeXPlayer.kt di Muzza: klien web + token PO (BotGuard lewat
+ * [PoTokenProvider]) + pemecah cipher, sehingga URL audio yang didapat tidak dibatasi 1 MB
+ * seperti URL klien Android VR.
  */
-object MusicEngine {
-    private const val TAG = "MusicEngine"
+object InnerTubeBridge {
+    private const val TAG = "InnerTubeBridge"
 
+    /** Hasil yang mudah dibaca dari Java. */
     class Resolved(
         @JvmField val url: String,
         @JvmField val headers: Map<String, String>,
@@ -63,8 +65,11 @@ object MusicEngine {
     @Volatile
     private var visitorPot: String? = null
 
+    /** Memblokir; panggil dari thread latar belakang. Melempar exception kalau gagal. */
     @JvmStatic
     fun resolve(ctx: Context, videoId: String): Resolved {
+        // Percobaan 1: seperti Muzza. 2: lewati WEB_KIDS (satu-satunya klien yang dicoba tapi kosong).
+        // 3: izinkan SABR (hanya untuk melihat apakah semua klien memang SABR-only).
         val tries = listOf(
             Triple("a", emptySet<String>(), false),
             Triple("b", setOf("WEB_KIDS"), false),
@@ -86,6 +91,7 @@ object MusicEngine {
         throw java.io.IOException(errors.joinToString(" ## "))
     }
 
+    // Sama dengan InnerTubeXPlayer di Muzza: klien yang stream-nya ditolak dilewati 5 menit untuk video itu
     private const val FAILURE_TTL_MS = 5 * 60 * 1000L
     private class Failed(val names: Set<String>, val at: Long)
     private val failures = java.util.concurrent.ConcurrentHashMap<String, Failed>()
@@ -99,11 +105,13 @@ object MusicEngine {
         return f.names
     }
 
+    /** Dipanggil kalau unduhan dari klien [clientName] ditolak server (403 dan sejenisnya). */
     @JvmStatic
     fun markClientFailed(videoId: String, clientName: String) {
         failures.compute(videoId) { _, old -> Failed(old?.names.orEmpty() + clientName, System.currentTimeMillis()) }
     }
 
+    /** Muat ulang konfigurasi cipher setelah stream ditolak (sama dengan Muzza). */
     @JvmStatic
     fun refreshAfterRejection(ctx: Context): Boolean = try {
         runBlocking { bundleFor(ctx.applicationContext).cipherService.refreshAfterStreamRejection() }
@@ -179,6 +187,7 @@ object MusicEngine {
                 }
             }
             val innerTubeX = InnerTubeX(httpClient)
+            // sama dengan App.kt di Muzza: negara dan bahasa mengikuti perangkat
             val loc = java.util.Locale.getDefault()
             innerTubeX.locale = YouTubeLocale(
                 gl = loc.country.takeIf { it.length == 2 } ?: "US",
@@ -198,6 +207,7 @@ object MusicEngine {
         }
     }
 
+    /** Sama dengan tokenProvider di Muzza, tapi token dicetak oleh PoTokenProvider milik app ini. */
     private fun tokenProvider(app: Context) = object : TokenProvider {
         override val capabilities = TokenProviderCapabilities(
             providers = setOf(PoTokenProviderKind.WEB_BOTGUARD),
@@ -210,6 +220,7 @@ object MusicEngine {
             cookie: String?,
         ): PoTokenResult? = try {
             withContext(Dispatchers.IO) {
+                // urutan sama dengan Muzza: token sesi (visitorData) dicetak dulu, lalu token video
                 val session = if (visitorPotFor == visitorData && visitorPot != null) {
                     visitorPot!!
                 } else {
