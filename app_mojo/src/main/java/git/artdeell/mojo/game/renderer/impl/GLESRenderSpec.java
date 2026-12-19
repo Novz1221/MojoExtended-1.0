@@ -46,7 +46,8 @@ public abstract class GLESRenderSpec implements RenderSpec {
 
     public static class LTWRenderSpec extends GLESRenderSpec {
         public boolean compatibleDevice(Context context) {
-            return JREUtils.getDetectedVersion() >= 3 && new File(Tools.NATIVE_LIB_DIR, this.library()).exists();
+            return JREUtils.getDetectedVersion() >= 3 &&
+                    git.artdeell.mojo.utils.RendererLibs.exists(context, this.library());
         }
         public String name() {
             return "OpenLTW";

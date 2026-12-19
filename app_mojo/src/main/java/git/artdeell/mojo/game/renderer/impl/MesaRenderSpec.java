@@ -27,11 +27,11 @@ public class MesaRenderSpec implements RenderSpec {
     public void setupEnvironment(Context context, Map<String, String> envMap) {
         envMap.put("MESA_GLSL_CACHE_DIR", Tools.DIR_CACHE.getAbsolutePath());
     }
-    protected boolean hasMesa() {
-        return SDK_INT >= 29 && new File(Tools.NATIVE_LIB_DIR, this.library()).exists();
+    protected boolean hasMesa(Context context) {
+        return SDK_INT >= 29 && git.artdeell.mojo.utils.RendererLibs.exists(context, this.library());
     }
     public boolean compatibleDevice(Context context) {
-        return hasMesa() && GpuUtils.checkChromebook(context.getPackageManager());
+        return hasMesa(context) && GpuUtils.checkChromebook(context.getPackageManager());
     }
     public String name() {
         return "Mesa";
@@ -70,7 +70,7 @@ public class MesaRenderSpec implements RenderSpec {
             return super.setupRenderer();
         }
         public boolean compatibleDevice(Context context) {
-            return hasMesa() && GpuUtils.checkVulkanSupport(context.getPackageManager());
+            return hasMesa(context) && GpuUtils.checkVulkanSupport(context.getPackageManager());
         }
     }
 
@@ -85,7 +85,7 @@ public class MesaRenderSpec implements RenderSpec {
             return Renderers.FREEDRENO_RENDERER;
         }
         public boolean compatibleDevice(Context context) {
-            return hasMesa() && GpuUtils.getGlInfo().isAdreno();
+            return hasMesa(context) && GpuUtils.getGlInfo().isAdreno();
         }
         public void setupEnvironment(Context context, Map<String, String> envMap) {
             if (LauncherPreferences.PREF_FREEDRENO_SYSMEM) envMap.put("FD_MESA_DEBUG", "sysmem");

@@ -90,6 +90,8 @@ public class MojoApplication extends Application {
 								originalJNIDirectory.lastIndexOf("/"))
 						.concat("/x86");
 			}
+			// LTW/Mesa tidak dibundel di APK; unduh saat launcher dibuka.
+			git.artdeell.mojo.utils.RendererLibs.ensureAsync(this);
 			AsyncAssetManager.unpackRuntime(getAssets());
 		} catch (Throwable throwable) {
 			Intent ferrorIntent = new Intent(this, FatalErrorActivity.class);

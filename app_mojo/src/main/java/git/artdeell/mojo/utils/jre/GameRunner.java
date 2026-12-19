@@ -242,6 +242,19 @@ public class GameRunner {
             additionalNativesDir += ':' + git.artdeell.mojo.utils.VulkanShaderLibs.getDir().getAbsolutePath();
         }
 
+        // LTW/Mesa tidak lagi dibundel: sudah diunduh saat launcher dibuka, pastikan di sini juga.
+        try {
+            git.artdeell.mojo.utils.RendererLibs.ensure(activity);
+            File rendererDir = git.artdeell.mojo.utils.RendererLibs.dir(activity);
+            if (rendererDir.isDirectory()) {
+                JREUtils.setLibraryOverrides(rendererDir.getAbsolutePath(),
+                        String.join(" ", git.artdeell.mojo.utils.RendererLibs.overrides(activity)));
+                additionalNativesDir += ':' + rendererDir.getAbsolutePath();
+            }
+        } catch (Throwable t) {
+            Log.w("GameRunner", "Renderer libs unavailable: " + t);
+        }
+
         versionInfo.logging = null;
 
         File versionSpecificNativesDir = new File(Tools.DIR_CACHE, "natives/"+versionId);
