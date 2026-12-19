@@ -1,8 +1,9 @@
 package git.artdeell.mojo.utils;
 
 import android.content.Context;
+import android.database.Cursor;
 import android.net.Uri;
-import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
 import android.util.Log;
 
 import com.google.gson.JsonArray;
@@ -154,8 +155,7 @@ public final class RendererLibs {
     public static void installFromUri(Context ctx, Uri uri) throws IOException {
         String abi = abi();
         if (abi == null) throw new IOException("Arsitektur tidak didukung");
-        String name = DocumentsContract.getDocumentName(uri);
-        if (name == null) name = "renderer";
+        String name = displayName(ctx, uri);
 
         File target = userDir(ctx);
         if (!target.isDirectory() && !target.mkdirs()) throw new IOException("gagal membuat folder renderer");
@@ -191,6 +191,24 @@ public final class RendererLibs {
             return;
         }
         throw new IOException("Format harus .so atau .aar");
+    }
+
+    private static String displayName(Context ctx, Uri uri) {
+        Cursor c = ctx.getContentResolver().query(uri, null, null, null, null);
+        if (c != null) {
+            try {
+                if (c.moveToFirst()) {
+                    int i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if (i >= 0) {
+                        String name = c.getString(i);
+                        if (name != null && !name.isEmpty()) return name;
+                    }
+                }
+            } finally {
+                c.close();
+            }
+        }
+        return "renderer";
     }
 
     private static String downloadString(String url) throws IOException {
