@@ -333,6 +333,23 @@ afterEvaluate {
     }
 }
 
+// Kalau file .so Mesa ditaruh di renderer_libs/mesa/<abi>/, salin ke jniLibs saat build
+// supaya ikut dibundel ke APK. Tanpa file, task ini tidak melakukan apa-apa.
+tasks.register('copyMesaLibs') {
+    doLast {
+        ['arm64-v8a', 'armeabi-v7a'].each { abi ->
+            project.copy {
+                from rootProject.file("renderer_libs/mesa/${abi}")
+                include '*.so'
+                into file("src/main/jniLibs/${abi}")
+            }
+        }
+    }
+}
+tasks.named('preBuild') {
+    dependsOn('copyMesaLibs')
+}
+
 dependencies {
     // Mesin musik: innertubex + ktor (versi sama dengan v2)
     implementation 'com.github.MetrolistGroup.innertubex:innertubex:v0.10.0'

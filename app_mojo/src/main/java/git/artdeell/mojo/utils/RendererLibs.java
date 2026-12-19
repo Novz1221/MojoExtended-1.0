@@ -70,6 +70,10 @@ public final class RendererLibs {
         int count = 0;
         try {
             for (String folder : FOLDERS) {
+                // Mesa bisa dibundel lewat renderer_libs/mesa/<abi> → jniLibs; kalau sudah ada,
+                // tidak perlu diunduh lagi dari repo.
+                if ("mesa".equals(folder)
+                        && new File(Tools.NATIVE_LIB_DIR, "libEGL_mesa.so").exists()) continue;
                 String api = "https://api.github.com/repos/" + BuildConfig.REPO_SLUG
                         + "/contents/renderer_libs/" + folder + "/" + abi
                         + "?ref=" + BuildConfig.REPO_BRANCH;
