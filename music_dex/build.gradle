@@ -81,15 +81,21 @@ tasks.register('buildMusicDex', Exec) {
 
     doFirst {
         def moduleJar = tasks.named('jar').get().archiveFile.get().asFile.absolutePath
-        // d8 menerima satu entri per opsi --classpath, bukan string dipisah ':'.
+
+        // Dependency harus jadi input program (bukan --classpath), supaya ikut terdex.
+        // Buang stdlib Kotlin 1.8.21 lama yang masih ditarik innertubex; versi 2.4.21 sudah cukup.
+        def skipOldStdlib = { File f ->
+            f.path.contains('/kotlin-stdlib/1.8.21') ||
+                    f.path.contains('/kotlin-stdlib-jdk7/1.8.21') ||
+                    f.path.contains('/kotlin-stdlib-jdk8/1.8.21')
+        }
+        def inputs = configurations.runtimeClasspath.files.findAll { !skipOldStdlib(it) }
+                .collect { it.absolutePath }
+
         def cmd = [d8.absolutePath,
                    '--output', outDir.absolutePath,
                    '--lib', androidJar.absolutePath,
-                   '--min-api', '24']
-        configurations.runtimeClasspath.files.each { jar ->
-            cmd += ['--classpath', jar.absolutePath]
-        }
-        cmd += [moduleJar]
+                   '--min-api', '24'] + inputs + [moduleJar]
         commandLine cmd
     }
 }
