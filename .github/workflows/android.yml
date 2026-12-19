@@ -26,27 +26,8 @@ jobs:
         with:
           submodules: true
 
-      - name: Get LTW
-        uses: dawidd6/action-download-artifact@v6
-        continue-on-error: true
-        with:
-          repo: MojoLauncher/LTW
-          workflow: android.yml
-          workflow_conclusion: success
-          name: output-aar
-          path: downloaded_aars/ltw
-
-      - name: Get Mesa
-        uses: dawidd6/action-download-artifact@v6
-        continue-on-error: true
-        with:
-          github_token: ${{ secrets.MESA_ACTIONS }}
-          repo: MojoLauncher/mesa-unified2
-          workflow: android.yml
-          workflow_conclusion: success
-          branch: mojo/26.3
-          name: mesa-aar
-          path: downloaded_aars/mesa
+      # LTW/Mesa juga tidak dimasukkan ke APK; .so-nya ada di folder renderer_libs/ di repo
+      # dan diunduh launcher seperti shaderc/spvc (tanpa butuh artifact GitHub / token rahasia).
 
       # shaderc dan spvc tidak dimasukkan ke APK; launcher mengunduhnya dari folder shaderc/ dan spvc/ di repo
       - name: Remove shaderc and spvc from the APK
@@ -112,35 +93,6 @@ jobs:
           done
       - name: Create out directory
         run: mkdir out
-      # LTW/Mesa tidak dibundel di APK. AAR dipublish supaya launcher mengunduhnya saat first launch.
-      - name: Publish renderer libs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -e
-          found=0
-          if ls downloaded_aars/ltw/*.aar >/dev/null 2>&1; then
-            cp downloaded_aars/ltw/*.aar out/ltw.aar
-            found=1
-          fi
-          if ls downloaded_aars/mesa/*.aar >/dev/null 2>&1; then
-            cp downloaded_aars/mesa/*.aar out/mesa.aar
-            found=1
-          fi
-          if [ "$found" -eq 0 ]; then
-            echo "Tidak ada AAR LTW/Mesa; lewati publish."
-            exit 0
-          fi
-          if ! gh release view launcher-libs -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create launcher-libs -R "$GITHUB_REPOSITORY" \
-              --title "Renderer libs (LTW/Mesa)" \
-              --notes "AAR native library yang diunduh launcher saat first launch."
-          fi
-          for f in out/ltw.aar out/mesa.aar; do
-            if [ -f "$f" ]; then
-              gh release upload launcher-libs "$f" --clobber -R "$GITHUB_REPOSITORY"
-            fi
-          done
       # Hanya build no-runtime release. Varian debug/full/nightly/AAB sengaja dilewati
       # supaya waktu build dan storage GitHub tidak terpakai untuk 4 APK sekaligus.
       - name: Build Release .apk (No runtime)
