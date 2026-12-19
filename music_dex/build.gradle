@@ -6,11 +6,7 @@ plugins {
 // Mesin ekstraksi musik (innertubex + ktor) tidak dibundel di APK.
 // Modul ini di-build menjadi classes.dex terpisah yang diunduh launcher saat menu musik dipakai.
 
-repositories {
-    google()
-    mavenCentral()
-    maven { url 'https://jitpack.io' }
-}
+// Repositori dideklarasikan sekali di settings.gradle (FAIL_ON_PROJECT_REPOS).
 
 java {
     sourceCompatibility = JavaVersion.VERSION_17
