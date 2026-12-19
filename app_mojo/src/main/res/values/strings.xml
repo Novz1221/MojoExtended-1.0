@@ -563,6 +563,10 @@
     <string name="driver_default_extra_name">MJLauncher</string>
     <string name="driver_config_title">Installed Drivers</string>
     <string name="driver_config_pref_title">Vulkan Driver</string>
+    <string name="add_renderer_lib_title">Add Renderer (.so/.aar)</string>
+    <string name="add_renderer_lib_summary">Pilih file .so atau .aar renderer dari penyimpanan</string>
+    <string name="add_renderer_lib_done">Library renderer ditambahkan</string>
+    <string name="add_renderer_lib_failed">Gagal menambahkan library renderer</string>
     <string name="driver_config_pref_subtitle">Manage installed AdrenoTools Vulkan drivers and install new</string>
     <string name="driver_config_import">Add</string>
     <string name="driver_config_delete">Remove</string>

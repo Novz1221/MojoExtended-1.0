@@ -1,6 +1,8 @@
 package git.artdeell.mojo.utils;
 
 import android.content.Context;
+import android.net.Uri;
+import android.provider.DocumentsContract;
 import android.util.Log;
 
 import com.google.gson.JsonArray;
@@ -21,6 +23,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.util.ArrayList;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
@@ -121,17 +126,71 @@ public final class RendererLibs {
         return new File(ctx.getFilesDir(), "renderer-libs/" + abi());
     }
 
+    /** Folder library renderer yang ditambahkan pengguna lewat tombol Add Renderer. */
+    public static File userDir(Context ctx) {
+        return new File(ctx.getFilesDir(), "renderer-libs/user/" + abi());
+    }
+
     public static boolean exists(Context ctx, String name) {
         if (name == null) return false;
-        return new File(dir(ctx), name).isFile()
+        return new File(userDir(ctx), name).isFile()
+                || new File(dir(ctx), name).isFile()
                 || new File(Tools.NATIVE_LIB_DIR, name).exists();
     }
 
-    /** Nama .so hasil unduhan, untuk JREUtils.setLibraryOverrides(). */
+    /** Nama .so dari folder unduhan dan folder pengguna, untuk JREUtils.setLibraryOverrides(). */
     public static String[] overrides(Context ctx) {
-        File d = dir(ctx);
-        String[] names = d.isDirectory() ? d.list((f, s) -> s.endsWith(".so")) : null;
-        return names != null ? names : new String[0];
+        ArrayList<String> names = new ArrayList<>();
+        for (File d : new File[]{userDir(ctx), dir(ctx)}) {
+            String[] found = d.isDirectory() ? d.list((f, s) -> s.endsWith(".so")) : null;
+            if (found != null) {
+                for (String n : found) if (!names.contains(n)) names.add(n);
+            }
+        }
+        return names.toArray(new String[0]);
+    }
+
+    /** Import file .so atau .aar dari penyimpanan; dipanggil dari preference Add Renderer. */
+    public static void installFromUri(Context ctx, Uri uri) throws IOException {
+        String abi = abi();
+        if (abi == null) throw new IOException("Arsitektur tidak didukung");
+        String name = DocumentsContract.getDocumentName(uri);
+        if (name == null) name = "renderer";
+
+        File target = userDir(ctx);
+        if (!target.isDirectory() && !target.mkdirs()) throw new IOException("gagal membuat folder renderer");
+
+        if (name.toLowerCase().endsWith(".so")) {
+            try (InputStream in = ctx.getContentResolver().openInputStream(uri);
+                 FileOutputStream out = new FileOutputStream(new File(target, name))) {
+                if (in == null) throw new IOException("tidak bisa membaca file");
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
+            return;
+        }
+
+        if (name.toLowerCase().endsWith(".aar")) {
+            InputStream raw = ctx.getContentResolver().openInputStream(uri);
+            if (raw == null) throw new IOException("tidak bisa membaca file");
+            String prefix = "jni/" + abi + "/";
+            try (ZipInputStream zip = new ZipInputStream(raw)) {
+                ZipEntry e;
+                byte[] buf = new byte[16384];
+                while ((e = zip.getNextEntry()) != null) {
+                    if (!e.getName().startsWith(prefix) || !e.getName().endsWith(".so")) continue;
+                    String soName = e.getName().substring(prefix.length());
+                    if (soName.contains("/") || soName.contains("..")) continue;
+                    try (FileOutputStream out = new FileOutputStream(new File(target, soName))) {
+                        int n;
+                        while ((n = zip.read(buf)) > 0) out.write(buf, 0, n);
+                    }
+                }
+            }
+            return;
+        }
+        throw new IOException("Format harus .so atau .aar");
     }
 
     private static String downloadString(String url) throws IOException {

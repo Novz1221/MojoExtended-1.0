@@ -246,10 +246,14 @@ public class GameRunner {
         try {
             git.artdeell.mojo.utils.RendererLibs.ensure(activity);
             File rendererDir = git.artdeell.mojo.utils.RendererLibs.dir(activity);
-            if (rendererDir.isDirectory()) {
-                JREUtils.setLibraryOverrides(rendererDir.getAbsolutePath(),
+            File userRendererDir = git.artdeell.mojo.utils.RendererLibs.userDir(activity);
+            if (rendererDir.isDirectory() || userRendererDir.isDirectory()) {
+                String base = userRendererDir.isDirectory()
+                        ? userRendererDir.getAbsolutePath() : rendererDir.getAbsolutePath();
+                JREUtils.setLibraryOverrides(base,
                         String.join(" ", git.artdeell.mojo.utils.RendererLibs.overrides(activity)));
-                additionalNativesDir += ':' + rendererDir.getAbsolutePath();
+                if (userRendererDir.isDirectory()) additionalNativesDir += ':' + userRendererDir.getAbsolutePath();
+                if (rendererDir.isDirectory()) additionalNativesDir += ':' + rendererDir.getAbsolutePath();
             }
         } catch (Throwable t) {
             Log.w("GameRunner", "Renderer libs unavailable: " + t);

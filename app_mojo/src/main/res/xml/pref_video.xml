@@ -72,6 +72,11 @@
             android:persistent="false"
             android:summary="@string/driver_config_pref_subtitle"
             android:title="@string/driver_config_pref_title"/>
+        <Preference
+            android:key="addRendererLib"
+            android:persistent="false"
+            android:summary="@string/add_renderer_lib_summary"
+            android:title="@string/add_renderer_lib_title"/>
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:icon="@drawable/ic_px_volcano"

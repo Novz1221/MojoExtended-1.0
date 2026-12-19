@@ -1,6 +1,7 @@
 package git.artdeell.mojo.prefs.screens;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Environment;
@@ -44,6 +45,10 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
             registerForActivityResult(new OpenDocumentWithExtension("zip"), data -> {
                 if(data != null) DriverInstaller.installDriverFromUri(getContext(), data, this::openDriverDialog);
             });
+    private final ActivityResultLauncher<Object> mAddRendererSo =
+            registerForActivityResult(new OpenDocumentWithExtension("so"), this::installRenderer);
+    private final ActivityResultLauncher<Object> mAddRendererAar =
+            registerForActivityResult(new OpenDocumentWithExtension("aar"), this::installRenderer);
     @Override
     public void onCreatePreferences(Bundle b, String str) {
         addPreferencesFromResource(R.xml.pref_video);
@@ -132,6 +137,18 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
             openDriverDialog();
             return true;
         });
+
+        requirePreference("addRendererLib").setOnPreferenceClickListener(pref -> {
+            Activity activity = getActivity();
+            if (activity == null) return true;
+            new AlertDialog.Builder(activity)
+                    .setTitle(R.string.add_renderer_lib_title)
+                    .setMessage(R.string.add_renderer_lib_summary)
+                    .setPositiveButton("File .so", (d, w) -> mAddRendererSo.launch(null))
+                    .setNegativeButton("File .aar", (d, w) -> mAddRendererAar.launch(null))
+                    .show();
+            return true;
+        });
         SwitchPreferenceCompat customVk = requirePreference("zinkPreferSystemDriver", SwitchPreferenceCompat.class);
         boolean gplay = BuildConfig.BUILD_TYPE.equals("gplay");
         boolean isAdreno = GpuUtils.getGlInfo().isAdreno();
@@ -216,6 +233,34 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
                 }
             });
         }, "LibDownload").start();
+    }
+
+    private void installRenderer(Uri uri) {
+        Context ctx = getContext();
+        if (uri == null || ctx == null) return;
+        new Thread(() -> {
+            String error = null;
+            try {
+                git.artdeell.mojo.utils.RendererLibs.installFromUri(ctx, uri);
+            } catch (Exception e) {
+                error = e.getMessage() != null ? e.getMessage() : e.toString();
+            }
+            final String err = error;
+            Activity activity = getActivity();
+            if (activity == null) return;
+            activity.runOnUiThread(() -> {
+                if (err == null) {
+                    android.widget.Toast.makeText(activity, R.string.add_renderer_lib_done,
+                            android.widget.Toast.LENGTH_SHORT).show();
+                } else {
+                    new AlertDialog.Builder(activity)
+                            .setTitle(R.string.add_renderer_lib_failed)
+                            .setMessage(err)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                }
+            });
+        }, "AddRendererLib").start();
     }
 
     private boolean hasAllFilesAccess() {
