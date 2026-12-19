@@ -80,13 +80,16 @@ tasks.register('buildMusicDex', Exec) {
     }
 
     doFirst {
-        def classpath = configurations.runtimeClasspath.files.collect { it.absolutePath }.join(':')
         def moduleJar = tasks.named('jar').get().archiveFile.get().asFile.absolutePath
-        commandLine d8.absolutePath,
-                '--output', outDir.absolutePath,
-                '--lib', androidJar.absolutePath,
-                '--classpath', classpath,
-                '--min-api', '24',
-                moduleJar
+        // d8 menerima satu entri per opsi --classpath, bukan string dipisah ':'.
+        def cmd = [d8.absolutePath,
+                   '--output', outDir.absolutePath,
+                   '--lib', androidJar.absolutePath,
+                   '--min-api', '24']
+        configurations.runtimeClasspath.files.each { jar ->
+            cmd += ['--classpath', jar.absolutePath]
+        }
+        cmd += [moduleJar]
+        commandLine cmd
     }
 }
