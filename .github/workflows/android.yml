@@ -1,10 +1,9 @@
 name: Android CI
 
+# Build hanya dijalankan manual lewat workflow_dispatch.
+# Push/pull request sengaja tidak memicu build supaya kuota storage GitHub tidak terpakai.
 on:
-  push:
   workflow_dispatch:
-  pull_request:
-    types: [labeled]
 
 permissions:
   contents: write
