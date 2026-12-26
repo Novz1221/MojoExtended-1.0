@@ -1,0 +1,12 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:padding="12dp" android:orientation="vertical">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/record_sound" />
+    <Spinner android:id="@+id/record_sound" android:layout_width="match_parent" android:layout_height="48dp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/record_resolution" />
+    <Spinner android:id="@+id/record_resolution" android:layout_width="match_parent" android:layout_height="48dp" />
+    <TextView android:id="@+id/record_rate" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <SeekBar android:id="@+id/record_slider" android:max="11" android:layout_width="match_parent" android:layout_height="48dp" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/record_screen" />
+    <Spinner android:id="@+id/record_screen" android:layout_width="match_parent" android:layout_height="48dp" />
+</LinearLayout>

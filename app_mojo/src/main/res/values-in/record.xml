@@ -1,0 +1,21 @@
+<resources>
+    <string name="record_menu">Record</string>
+    <string name="record_title">Pengaturan rekaman</string>
+    <string name="record_sound">Suara</string>
+    <string name="record_off">Tanpa suara</string>
+    <string name="record_mic">Mikrofon</string>
+    <string name="record_internal">Audio launcher (perlu izin rekam layar)</string>
+    <string name="record_resolution">Resolusi</string>
+    <string name="record_native">Resolusi asli</string>
+    <string name="record_rate">Bitrate video: %1$d Mbit/detik</string>
+    <string name="record_screen">Layar</string>
+    <string name="record_full">Seluruh layar</string>
+    <string name="record_game">Hanya Minecraft</string>
+    <string name="record_start">Mulai rekam</string>
+    <string name="record_stop">Berhenti merekam</string>
+    <string name="record_active">Sedang merekam…</string>
+    <string name="record_busy">Menyiapkan atau menyimpan rekaman…</string>
+    <string name="record_denied">Izin merekam ditolak</string>
+    <string name="record_failed">Gagal merekam: %1$s</string>
+    <string name="record_saved">Disimpan di %1$s</string>
+</resources>

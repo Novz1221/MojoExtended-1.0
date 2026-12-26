@@ -1,0 +1,21 @@
+<resources>
+    <string name="record_menu">Record</string>
+    <string name="record_title">Record settings</string>
+    <string name="record_sound">Sound</string>
+    <string name="record_off">No audio</string>
+    <string name="record_mic">Microphone</string>
+    <string name="record_internal">Launcher audio (requires screen capture permission)</string>
+    <string name="record_resolution">Resolution</string>
+    <string name="record_native">Native</string>
+    <string name="record_rate">Video bitrate: %1$d Mbit/s</string>
+    <string name="record_screen">Screen</string>
+    <string name="record_full">Full screen</string>
+    <string name="record_game">Minecraft only</string>
+    <string name="record_start">Start recording</string>
+    <string name="record_stop">Stop recording</string>
+    <string name="record_active">Recording…</string>
+    <string name="record_busy">Preparing or saving recording…</string>
+    <string name="record_denied">Recording permission denied</string>
+    <string name="record_failed">Recording failed: %1$s</string>
+    <string name="record_saved">Saved to %1$s</string>
+</resources>

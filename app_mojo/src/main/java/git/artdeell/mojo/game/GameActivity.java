@@ -89,6 +89,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     public static TouchCharInput touchCharInput;
     private GameView launcherGLView;
+    private final GameRecorder recorder = new GameRecorder(this);
     private final Runnable refreshAfterResume = () -> {
         if (launcherGLView != null && launcherGLView.isAttachedToWindow()) launcherGLView.refreshSize();
     };
@@ -262,6 +263,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                      case 2: dialogSendCustomKey(); break;
                      case 3: openQuickSettings(); break;
                      case 4: openCustomControls(); break;
+                     case 5: recorder.show(mControlLayout, launcherGLView.mSurface); break;
                 }
                 drawerLayout.closeDrawers();
             };
@@ -408,12 +410,14 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     protected void onStop() {
+        recorder.stop();
         PLATFORM.setVisible(false);
         super.onStop();
     }
 
     @Override
     protected void onDestroy() {
+        recorder.destroy();
         if (mMusic != null) mMusic.hide();
         if (isFinishing()) {
             // game ditutup: hentikan musik dan lepas MediaPlayer + antrean supaya tidak tertinggal di memori

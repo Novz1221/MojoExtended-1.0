@@ -4,6 +4,11 @@ name: Android CI
 # Push/pull request sengaja tidak memicu build supaya kuota storage GitHub tidak terpakai.
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish APKs to the 1.0.1 release
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -118,7 +123,7 @@ jobs:
           path: out/app-release-noruntime-*.apk
 
       - name: Create Mojo Extended 1.0.1 Release
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
         uses: softprops/action-gh-release@v3
         with:
           tag_name: 1.0.1
