@@ -52,12 +52,19 @@
 
 
 			<com.kdt.mcgui.LauncherMenuButton
+				android:id="@+id/server_button"
+				style="@style/LauncherMenuButton.Universal"
+				android:layout_width="match_parent"
+				android:drawableStart="@drawable/ic_server_stack"
+				android:text="@string/altare_menu"
+				app:layout_constraintTop_toBottomOf="@id/news_button" />
+			<com.kdt.mcgui.LauncherMenuButton
 				android:id="@+id/custom_skin_button"
 				style="@style/LauncherMenuButton.Universal"
 				android:layout_width="match_parent"
 				android:drawableStart="@drawable/ic_m3_person"
 				android:text="@string/menu_custom_skin"
-				app:layout_constraintTop_toBottomOf="@id/news_button" />
+				app:layout_constraintTop_toBottomOf="@id/server_button" />
 
 			<com.kdt.mcgui.LauncherMenuButton
 				android:id="@+id/custom_control_button"

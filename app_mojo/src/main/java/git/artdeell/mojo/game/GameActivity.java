@@ -264,6 +264,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                      case 3: openQuickSettings(); break;
                      case 4: openCustomControls(); break;
                      case 5: recorder.show(mControlLayout, launcherGLView.mSurface); break;
+                     case 6: new git.artdeell.mojo.altare.ServerPanel(this).show(); break;
                 }
                 drawerLayout.closeDrawers();
             };

@@ -135,6 +135,8 @@ public class MainMenuFragment extends Fragment {
             Tools.swapFragment(requireActivity(), DownloadFragment.class, DownloadFragment.TAG, null);
         });
         view.findViewById(R.id.custom_skin_button).setOnClickListener(v -> showSkinDialog());
+        view.findViewById(R.id.server_button).setOnClickListener(v ->
+                new git.artdeell.mojo.altare.ServerPanel(requireActivity()).show());
         mCustomControlButton.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));
         mInstallJarButton.setOnClickListener(v -> runInstallerWithConfirmation());
         mEditProfileButton.setOnClickListener(v -> mVersionSpinner.openProfileEditor(requireActivity()));

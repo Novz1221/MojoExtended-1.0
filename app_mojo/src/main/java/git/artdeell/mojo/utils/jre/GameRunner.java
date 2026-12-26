@@ -196,6 +196,12 @@ public class GameRunner {
         // Pre-process specific files
         disableSplash(gamedir);
         List<String> launchArgs = getMoJsonClientArgs(account, versionInfo, gamedir);
+        String server = activity.getIntent().getStringExtra("quickPlayMultiplayer");
+        if (server != null && !server.isEmpty()) {
+            launchArgs = new ArrayList<>(launchArgs);
+            launchArgs.add("--quickPlayMultiplayer");
+            launchArgs.add(server);
+        }
 
         // Select the appropriate openGL version
         OldVersionsUtils.selectOpenGlVersion(versionInfo);

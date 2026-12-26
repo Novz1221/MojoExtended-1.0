@@ -21,13 +21,17 @@ public class ContextAwareDoneListener implements MoJsonExtras.DoneListener, Cont
     private final String mNormalizedVersionid;
     private File[] classpath;
 
-    public ContextAwareDoneListener(Context baseContext, String versionId) {
+    private final String serverAddress;
+
+    public ContextAwareDoneListener(Context baseContext, String versionId, String serverAddress) {
+        this.serverAddress = serverAddress;
         this.mErrorString = baseContext.getString(R.string.mc_download_failed);
         this.mNormalizedVersionid = versionId;
     }
 
     private Intent createGameStartIntent(Context context) {
         Intent mainIntent = new Intent(context, GameActivity.class);
+        if (serverAddress != null) mainIntent.putExtra("quickPlayMultiplayer", serverAddress);
         mainIntent.putExtra(INTENT_LAUNCH_VERSION, mNormalizedVersionid);
         mainIntent.putExtra(INTENT_LAUNCH_CLASSPATH, classpath);
         mainIntent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);

@@ -1,0 +1,35 @@
+<resources>
+    <string name="altare_menu">Server • Altare</string>
+    <string name="altare_help">In Altare, open Team → Settings → API tokens. Limit the token to your Minecraft server. Select servers:view, plus servers:power for controls and servers:files for files and Minecraft logs.</string>
+    <string name="altare_remember">Remember encrypted token on this device</string>
+    <string name="altare_warning">Only use trusted mods. Mods run with the same app permissions.</string>
+    <string name="altare_connect">Connect</string>
+    <string name="altare_disconnect">Forget token</string>
+    <string name="altare_empty">No servers available to this token.</string>
+    <string name="altare_token">Check your Altare API token and its expiration.</string>
+    <string name="altare_denied">Access denied. Check token scopes and server access.</string>
+    <string name="altare_busy">Altare is busy. Try again later.</string>
+    <string name="altare_limit">Response exceeds 2 MB.</string>
+    <string name="altare_error">Cannot complete the request. Check your connection and try again.</string>
+    <string name="altare_load">Loading…</string>
+    <string name="altare_refresh">Refresh</string>
+    <string name="altare_back">Back</string>
+    <string name="altare_limits">Allocated resources</string>
+    <string name="altare_copy">Copy IP</string>
+    <string name="altare_players">Check players</string>
+    <string name="altare_unknown">Minecraft status unavailable</string>
+    <string name="altare_join">Join • Java 1.20+</string>
+    <string name="altare_join_confirm">Launch the selected Minecraft profile and join %1$s?</string>
+    <string name="altare_copied">Address copied</string>
+    <string name="altare_logs">Minecraft log</string>
+    <string name="altare_files">Files</string>
+    <string name="altare_confirm">%1$s “%2$s”?</string>
+    <string name="altare_sent">Signal sent. The server may take a moment to respond.</string>
+    <string name="altare_queued">Start request queued.</string>
+    <string name="altare_text">Only small text files can be edited.</string>
+    <string name="altare_overwrite">Replace %1$s on %2$s?</string>
+    <string name="altare_changed">The file has changed on the server. Reopen it first.</string>
+    <string name="altare_saved">File saved</string>
+    <string name="altare_missing">Unavailable or missing. Check whether the server has created this file.</string>
+    <string name="altare_access">Optional permissions: servers:power for controls and servers:files for logs and files.</string>
+</resources>

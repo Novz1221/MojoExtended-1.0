@@ -119,7 +119,9 @@ public class LauncherActivity extends BaseActivity implements androidx.preferenc
         }
     };
 
-    private final ExtraListener<Boolean> mLaunchGameListener = (key, value) -> {
+    private final ExtraListener<Boolean> mLaunchGameListener = (key, value) -> launchSelected(null);
+
+    public boolean launchSelected(String serverAddress) {
         if(!ProgressLayout.ensureNoOngoingTasks(this)) return false;
 
         Instance selectedInstance = Instances.loadSelectedInstance();
@@ -150,10 +152,10 @@ public class LauncherActivity extends BaseActivity implements androidx.preferenc
                 this.getAssets(),
                 mcVersion,
                 normalizedVersionId,
-                new ContextAwareDoneListener(this, normalizedVersionId)
+                new ContextAwareDoneListener(this, normalizedVersionId, serverAddress)
         );
         return false;
-    };
+    }
 
     private final TaskCountListener mDoubleLaunchPreventionListener = taskCount -> {
         // Hide the notification that starts the game if there are tasks executing.

@@ -1,0 +1,34 @@
+<resources>
+    <string name="altare_help">Di Altare, buka Team → Settings → API tokens. Batasi token ke server Minecraft kamu. Pilih servers:view, lalu servers:power untuk kontrol dan servers:files untuk file serta log Minecraft.</string>
+    <string name="altare_remember">Simpan token terenkripsi di perangkat ini</string>
+    <string name="altare_warning">Gunakan hanya mod tepercaya. Mod berjalan dengan izin aplikasi yang sama.</string>
+    <string name="altare_connect">Hubungkan</string>
+    <string name="altare_disconnect">Hapus token</string>
+    <string name="altare_empty">Tidak ada server yang bisa diakses token ini.</string>
+    <string name="altare_token">Periksa token API Altare dan masa berlakunya.</string>
+    <string name="altare_denied">Akses ditolak. Periksa izin token dan akses server.</string>
+    <string name="altare_busy">Altare sedang sibuk. Coba lagi nanti.</string>
+    <string name="altare_limit">Respons melebihi 2 MB.</string>
+    <string name="altare_error">Permintaan gagal. Periksa koneksi dan coba lagi.</string>
+    <string name="altare_load">Memuat…</string>
+    <string name="altare_refresh">Muat ulang</string>
+    <string name="altare_back">Kembali</string>
+    <string name="altare_limits">Alokasi server</string>
+    <string name="altare_copy">Salin IP</string>
+    <string name="altare_players">Cek pemain</string>
+    <string name="altare_unknown">Status Minecraft tidak tersedia</string>
+    <string name="altare_join">Gabung • Java 1.20+</string>
+    <string name="altare_join_confirm">Jalankan profil Minecraft terpilih dan gabung ke %1$s?</string>
+    <string name="altare_copied">Alamat disalin</string>
+    <string name="altare_logs">Log Minecraft</string>
+    <string name="altare_files">File</string>
+    <string name="altare_confirm">%1$s server “%2$s”?</string>
+    <string name="altare_sent">Perintah terkirim. Server mungkin perlu beberapa saat untuk merespons.</string>
+    <string name="altare_queued">Permintaan masuk antrean.</string>
+    <string name="altare_text">Hanya file teks kecil yang bisa diedit.</string>
+    <string name="altare_overwrite">Timpa %1$s di %2$s?</string>
+    <string name="altare_changed">File di server telah berubah. Buka ulang file terlebih dahulu.</string>
+    <string name="altare_saved">File tersimpan</string>
+    <string name="altare_missing">Tidak tersedia. Periksa apakah server sudah membuat file ini.</string>
+    <string name="altare_access">Izin tambahan: servers:power untuk kontrol dan servers:files untuk log serta file.</string>
+</resources>
