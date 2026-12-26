@@ -26,6 +26,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import git.artdeell.mojo.LauncherActivity;
+import git.artdeell.mojo.contentbrowser.ImageLoader;
 import git.artdeell.mojo.R;
 
 /** Native dialog shared by the launcher and the in-game drawer. */
@@ -54,6 +55,7 @@ public final class ServerPanel {
     private JSONArray servers;
     private JSONObject selected;
     private String id, name;
+    private String pluginQuery = "", pluginVersion = "";
     private Runnable back;
     private boolean busy;
 
@@ -140,7 +142,6 @@ public final class ServerPanel {
     }
 
     public void show() {
-        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.show();
         dialog.getWindow().setLayout(-1, -1);
         dialog.getWindow().setStatusBarColor(BACKGROUND);
@@ -497,6 +498,7 @@ public final class ServerPanel {
             Button card = action(line, label + "\n" + item.optString("memoryMb", "–") + " MB RAM   ·   " + item.optString("cpuPercent", "–") + "% CPU", () -> {
                 selected = item;
                 id = key;
+                pluginQuery = pluginVersion = "";
                 name = label;
                 details();
             });
@@ -751,7 +753,9 @@ public final class ServerPanel {
             if (plugins && !entry.optString("name").matches("(?i).+\\.jar(\\.disabled)?")) continue;
             entries.add(entry);
         }
-        EditText query = field(host.getString(R.string.srv_search) + "  •  " + entries.size());
+        EditText query = field(plugins ? host.getString(R.string.srv_local_search)
+                : host.getString(R.string.srv_search) + "  •  " + entries.size());
+        LinearLayout filters = plugins ? row() : null;
         CheckBox size = new CheckBox(host);
         size.setText(R.string.srv_sort);
         size.setTextColor(SUB);
@@ -761,6 +765,17 @@ public final class ServerPanel {
         body.addView(rows, -1, -2);
         class Listing {
             int limit = 40;
+            int state;
+            void select(int index) {
+                state = index;
+                limit = 40;
+                for (int i = 0; i < filters.getChildCount(); i++) {
+                    Button chip = (Button) filters.getChildAt(i);
+                    chip.setSelected(i == state);
+                    tone(chip, i == state ? ACCENT : CARD, i == state ? CARD : BLUE);
+                }
+                render();
+            }
             void render() {
                 rows.removeAllViews();
                 String needle = query.getText().toString().trim().toLowerCase(Locale.ROOT);
@@ -768,28 +783,35 @@ public final class ServerPanel {
                 for (JSONObject entry : entries) {
                     String leaf = entry.optString("name");
                     if (!leaf.toLowerCase(Locale.ROOT).contains(needle)) continue;
+                    boolean disabled = plugins && isDisabled(leaf);
+                    if (state == 1 && disabled || state == 2 && !disabled) continue;
                     if (++count > limit) {
                         action(rows, host.getString(R.string.srv_more), () -> { limit += 40; render(); });
                         break;
                     }
                     String full = child(path, leaf);
                     boolean file = entry.optBoolean("isFile");
-                    LinearLayout line = new LinearLayout(host);
-                    line.setGravity(Gravity.CENTER_VERTICAL);
-                    rows.addView(line, -1, -2);
                     Runnable options = () -> fileOptions(path, full, file, plugins);
                     String info = file ? android.text.format.Formatter.formatFileSize(host, entry.optLong("size")) : "Folder";
                     String modified = entry.optString("modifiedAt", "");
                     if (modified.length() >= 10) info += "   ·   " + modified.substring(0, 10);
+                    if (plugins) {
+                        String status = host.getString(disabled ? R.string.srv_filter_disabled : R.string.srv_filter_enabled);
+                        String icon = pluginIcons().getString(iconKey(leaf), "");
+                        pluginCard(rows, icon, leaf, status + "  ·  " + info, "", disabled ? SUB : 0xff076444, options);
+                        continue;
+                    }
+                    LinearLayout line = new LinearLayout(host);
+                    line.setGravity(Gravity.CENTER_VERTICAL);
+                    rows.addView(line, -1, -2);
                     Button open = action(line, leaf + "\n" + info, () -> {
                         if (!file) files(full);
-                        else if (plugins) options.run();
                         else if (entry.optLong("size") > 131072 || !leaf.matches("(?i).+\\.(txt|properties|json|yml|yaml|toml|cfg|conf|ini|xml|mcmeta|md)"))
                             message(R.string.altare_text);
                         else edit(path, full);
                     });
                     open.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                    open.setTextColor(!file ? BLUE : plugins && leaf.endsWith(".jar") ? 0xff076444 : TEXT);
+                    open.setTextColor(!file ? BLUE : TEXT);
                     if (!file) {
                         open.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_px_folder, 0, 0, 0);
                         open.setCompoundDrawableTintList(ColorStateList.valueOf(BLUE));
@@ -811,6 +833,18 @@ public final class ServerPanel {
             }
         }
         Listing listing = new Listing();
+        if (plugins) {
+            int disabled = 0;
+            for (JSONObject entry : entries) if (isDisabled(entry.optString("name"))) disabled++;
+            int[] counts = {entries.size(), entries.size() - disabled, disabled};
+            int[] labels = {R.string.srv_filter_all, R.string.srv_filter_enabled, R.string.srv_filter_disabled};
+            for (int i = 0; i < labels.length; i++) {
+                int index = i;
+                Button chip = action(filters, host.getString(labels[i]) + " (" + counts[i] + ")", () -> listing.select(index));
+                chip.setTextSize(13);
+                if (i == 0) tone(chip, ACCENT, CARD).setSelected(true);
+            }
+        }
         listing.sort();
         size.setOnCheckedChangeListener((v, checked) -> listing.sort());
         filter(query, value -> { listing.limit = 40; listing.render(); });
@@ -822,7 +856,7 @@ public final class ServerPanel {
         section(name);
         text(path).setTextIsSelectable(true);
         if (plugin) {
-            boolean disabled = path.toLowerCase(Locale.ROOT).endsWith(".disabled");
+            boolean disabled = isDisabled(path);
             String target = disabled ? path.substring(0, path.length() - 9) : path + ".disabled";
             String title = host.getString(disabled ? R.string.srv_enable : R.string.srv_disable);
             text(host.getString(R.string.srv_plugin_tip));
@@ -832,7 +866,10 @@ public final class ServerPanel {
         if (file && !plugin) action(body, host.getString(R.string.srv_copy), () ->
                 task(() -> api.post(id, "/files/copy", new JSONObject().put("location", path)), ignored -> reload.run()));
         tone(action(body, host.getString(R.string.srv_delete), () -> confirm(host.getString(R.string.srv_delete_confirm, path, name), () ->
-                task(() -> api.post(id, "/files/delete", new JSONObject().put("paths", new JSONArray().put(path))), ignored -> reload.run()))), 0xffffe3e6, RED);
+                task(() -> api.post(id, "/files/delete", new JSONObject().put("paths", new JSONArray().put(path))), ignored -> {
+                    if (folder.equals("/plugins")) pluginIcons().edit().remove(iconKey(path.substring(path.lastIndexOf('/') + 1))).apply();
+                    reload.run();
+                }))), 0xffffe3e6, RED);
     }
 
     private void move(String path, String target, Runnable reload) {
@@ -868,35 +905,103 @@ public final class ServerPanel {
         }), ACCENT, CARD);
     }
 
+    private static boolean isDisabled(String file) {
+        return file.toLowerCase(Locale.ROOT).endsWith(".disabled");
+    }
+
+    private android.content.SharedPreferences pluginIcons() {
+        return host.getSharedPreferences("altare_plugin_icons", Activity.MODE_PRIVATE);
+    }
+
+    // The file API provides no project ID. Keep the catalog association across enable/disable.
+    private String iconKey(String file) {
+        return id + "/" + (isDisabled(file) ? file.substring(0, file.length() - 9) : file);
+    }
+
+    private void pluginCard(LinearLayout parent, String url, String title, String meta,
+                            String description, int color, Runnable click) {
+        LinearLayout card = new LinearLayout(host);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(12), dp(12), dp(12), dp(12));
+        card.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22234ff2), surface(CARD, 15), null));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(dp(3), dp(4), dp(3), dp(4));
+        parent.addView(card, params);
+        ImageView logo = new ImageView(host);
+        logo.setBackground(surface(BLUE, 11));
+        logo.setClipToOutline(true);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        card.addView(logo, dp(48), dp(48));
+        ImageLoader.load(logo, url.startsWith("https://cdn.modrinth.com/data/") ? url : null,
+                dp(48), R.drawable.ic_m3_mod);
+        LinearLayout content = column();
+        card.addView(content, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView heading = label(title, 16, TEXT);
+        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        heading.setMaxLines(2);
+        heading.setEllipsize(TextUtils.TruncateAt.END);
+        heading.setPadding(dp(10), 0, dp(4), 0);
+        content.addView(heading);
+        TextView detail = label(meta, 13, color);
+        detail.setPadding(dp(10), dp(3), dp(4), 0);
+        content.addView(detail);
+        if (!description.isEmpty()) {
+            TextView summary = label(description, 14, SUB);
+            summary.setPadding(dp(10), dp(6), dp(4), 0);
+            if (click != null) {
+                summary.setMaxLines(2);
+                summary.setEllipsize(TextUtils.TruncateAt.END);
+            }
+            content.addView(summary);
+        }
+        if (click != null) {
+            TextView arrow = label("›", 22, BLUE);
+            arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            card.addView(arrow);
+            card.setFocusable(true);
+            card.setOnClickListener(v -> { if (!busy) click.run(); });
+        }
+    }
+
+    private void projectCard(JSONObject hit, Runnable click) {
+        String count = java.text.NumberFormat.getIntegerInstance().format(hit.optLong("downloads"));
+        String meta = hit.optString("author") + "  ·  " + host.getString(R.string.srv_download_count, count);
+        pluginCard(body, hit.optString("icon_url"), hit.optString("title"), meta,
+                hit.optString("description"), BLUE, click);
+    }
+
     private void plugins() {
         active = 3;
         page(host.getString(R.string.srv_plugin), this::details);
         section(name + "  /  Modrinth");
         EditText query = field("LuckPerms, WorldEdit…");
         EditText version = field(host.getString(R.string.srv_version));
+        query.setText(pluginQuery);
+        version.setText(pluginVersion);
         pair(query, version);
         LinearLayout buttons = row();
         tone(action(buttons, host.getString(R.string.srv_search), () -> searchPlugins(query.getText().toString().trim(), version.getText().toString().trim())), ACCENT, CARD);
         action(buttons, "/plugins", () -> files("/plugins"));
+        action(buttons, host.getString(R.string.altare_refresh), this::plugins);
         section(host.getString(R.string.srv_collection));
         text(host.getString(R.string.srv_plugin_tip));
-        action(body, host.getString(R.string.altare_refresh), this::plugins);
         task(() -> directory("/plugins"), items -> browser("/plugins", items, true));
     }
 
     private void searchPlugins(String query, String version) {
-        String facets = "[[\"project_type:plugin\"],[\"categories:paper\",\"categories:spigot\",\"categories:bukkit\",\"categories:purpur\"]]";
-        task(() -> new JSONObject(AltareApi.catalog("search?limit=20&query=" + Uri.encode(query) + "&facets=" + Uri.encode(facets))).getJSONArray("hits"), results -> {
-            page("Modrinth  /  " + query, this::plugins);
+        pluginQuery = query;
+        pluginVersion = version;
+        JSONArray facets = new JSONArray().put(new JSONArray().put("project_type:plugin"))
+                .put(new JSONArray().put("categories:paper").put("categories:spigot").put("categories:bukkit").put("categories:purpur"));
+        if (!version.isEmpty()) facets.put(new JSONArray().put("versions:" + version));
+        task(() -> new JSONObject(AltareApi.catalog("search?limit=20&query=" + Uri.encode(query) + "&facets=" + Uri.encode(facets.toString()))).getJSONArray("hits"), results -> {
+            page(query.isEmpty() ? "Modrinth" : "Modrinth  /  " + query, this::plugins);
+            if (!version.isEmpty()) section("Minecraft " + version);
             if (results.length() == 0) text(host.getString(R.string.srv_empty));
             for (int i = 0; i < results.length(); i++) {
                 JSONObject hit = results.optJSONObject(i);
                 if (hit == null) continue;
-                String title = hit.optString("title") + "   ·   " + hit.optString("author");
-                Button item = action(body, title + "\n" + hit.optString("description"), () -> versions(hit, query, version));
-                item.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                item.setMaxLines(4);
-                item.setEllipsize(TextUtils.TruncateAt.END);
+                projectCard(hit, () -> versions(hit, query, version));
             }
         });
     }
@@ -906,7 +1011,7 @@ public final class ServerPanel {
         String game = version.isEmpty() ? "" : "&game_versions=" + Uri.encode(new JSONArray().put(version).toString());
         task(() -> new JSONArray(AltareApi.catalog("project/" + Uri.encode(hit.getString("project_id")) + "/version?loaders=" + loaders + game)), releases -> {
             page(hit.optString("title"), () -> searchPlugins(query, version));
-            section("Modrinth   /   " + hit.optString("author"));
+            projectCard(hit, null);
             text(host.getString(R.string.srv_plugin_tip));
             int shown = 0;
             for (int i = 0; i < releases.length() && shown < 35; i++) {
@@ -928,6 +1033,7 @@ public final class ServerPanel {
                         return api.post(id, "/files/pull", new JSONObject().put("url", url).put("directory", "/plugins")
                                 .put("filename", filename).put("overwrite", false));
                     }, ignored -> {
+                        pluginIcons().edit().putString(iconKey(filename), hit.optString("icon_url")).apply();
                         plugins();
                         Toast.makeText(host, R.string.srv_pending, Toast.LENGTH_LONG).show();
                     })));

@@ -22,6 +22,11 @@
     <string name="srv_more">Show more</string>
     <string name="srv_sort">By size</string>
     <string name="srv_plugin">Plugins</string>
+    <string name="srv_download_count">%1$s downloads</string>
+    <string name="srv_filter_all">All</string>
+    <string name="srv_filter_enabled">Enabled</string>
+    <string name="srv_filter_disabled">Disabled</string>
+    <string name="srv_local_search">Filter installed plugins</string>
     <string name="srv_enable">Enable</string>
     <string name="srv_disable">Disable</string>
     <string name="srv_plugin_tip">JAR names show the configuration on disk. Restart the server to apply changes. Check dependencies and remove duplicate versions before restarting.</string>

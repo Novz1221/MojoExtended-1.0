@@ -22,6 +22,11 @@
     <string name="srv_more">Tampilkan lagi</string>
     <string name="srv_sort">Urutkan berdasarkan ukuran</string>
     <string name="srv_plugin">Plugin</string>
+    <string name="srv_download_count">%1$s unduhan</string>
+    <string name="srv_filter_all">Semua</string>
+    <string name="srv_filter_enabled">Aktif</string>
+    <string name="srv_filter_disabled">Nonaktif</string>
+    <string name="srv_local_search">Cari plugin terpasang</string>
     <string name="srv_enable">Aktifkan</string>
     <string name="srv_disable">Nonaktifkan</string>
     <string name="srv_plugin_tip">Status JAR mengikuti nama file. Restart server untuk menerapkan perubahan. Periksa dependensi dan hapus versi ganda sebelum restart.</string>

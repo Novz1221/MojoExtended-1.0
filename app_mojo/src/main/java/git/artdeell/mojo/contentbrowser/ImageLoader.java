@@ -33,8 +33,12 @@ public final class ImageLoader {
     }
 
     public static void load(ImageView view, String url, int targetPx) {
+        load(view, url, targetPx, 0);
+    }
+
+    public static void load(ImageView view, String url, int targetPx, int placeholder) {
         view.setTag(url);
-        view.setImageDrawable(null);
+        view.setImageResource(placeholder);
         if (url == null || url.isEmpty()) return;
         Bitmap cached = CACHE.get(url);
         if (cached != null) {
