@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 final class MinecraftStatus {
     final int online, max;
     final long response;
+    final double tps;
     final String version;
 
     private MinecraftStatus(JSONObject data, long millis) {
@@ -17,6 +18,9 @@ final class MinecraftStatus {
         online = players == null ? -1 : players.optInt("online", -1);
         max = players == null ? -1 : players.optInt("max", -1);
         response = millis;
+        // Optional server extension; vanilla status packets do not include tick rate.
+        double rate = data.optDouble("tps", -1);
+        tps = rate >= 0 && Double.isFinite(rate) ? rate : -1;
         JSONObject info = data.optJSONObject("version");
         version = info == null ? "" : info.optString("name");
     }

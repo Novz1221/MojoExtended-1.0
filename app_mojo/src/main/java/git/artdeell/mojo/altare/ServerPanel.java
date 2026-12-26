@@ -50,11 +50,13 @@ public final class ServerPanel {
     private Runnable repeat;
     private final LinearLayout body;
     private final ScrollView scroll;
+    private FrameLayout overlayPreview;
     private final TextView status;
     private AltareApi api;
     private JSONArray servers;
     private JSONObject selected;
     private String id, name;
+    private String serverAddress = "";
     private String pluginQuery = "", pluginVersion = "";
     private Runnable back;
     private boolean busy;
@@ -189,6 +191,7 @@ public final class ServerPanel {
         nav(0, "Server", R.drawable.ic_server_stack, this::list, true);
         if (!server) return;
         nav(1, host.getString(R.string.srv_overview), R.drawable.ic_m3_home, this::details, true);
+        nav(7, "Overlay", R.drawable.ic_m3_bulb, this::overlay, true);
         nav(2, host.getString(R.string.altare_files), R.drawable.ic_px_folder, () -> files("/"), api.can("files"));
         nav(3, host.getString(R.string.srv_plugin), R.drawable.ic_m3_mod, this::plugins, api.can("files"));
         nav(4, "Log", R.drawable.ic_px_sharelog, this::logs, api.can("files"));
@@ -221,6 +224,10 @@ public final class ServerPanel {
 
     private void page(String title, Runnable parent) {
         cancelRefresh();
+        if (overlayPreview != null) {
+            main.removeView(overlayPreview);
+            overlayPreview = null;
+        }
         int current = ++generation;
         body.clearFocus();
         body.removeAllViews();
@@ -458,6 +465,8 @@ public final class ServerPanel {
     private void forgetButton(LinearLayout controls) {
         action(controls, host.getString(R.string.altare_disconnect), () -> {
             store.forget();
+            new ServerOverlay.Settings().save(host);
+            if (host instanceof git.artdeell.mojo.game.GameActivity game) game.reloadServerOverlay();
             login();
         });
     }
@@ -498,6 +507,7 @@ public final class ServerPanel {
             Button card = action(line, label + "\n" + item.optString("memoryMb", "–") + " MB RAM   ·   " + item.optString("cpuPercent", "–") + "% CPU", () -> {
                 selected = item;
                 id = key;
+                serverAddress = "";
                 pluginQuery = pluginVersion = "";
                 name = label;
                 details();
@@ -535,6 +545,7 @@ public final class ServerPanel {
             page(name, this::list);
             JSONObject location = info.optJSONObject("location");
             String ip = info.isNull("ip") ? "" : info.optString("ip");
+            serverAddress = validAddress(ip) ? ip : "";
             String region = location == null ? "" : location.optString("name");
             if (validAddress(ip)) network(ip);
             LinearLayout controls = row();
@@ -556,6 +567,134 @@ public final class ServerPanel {
             if (!api.can("files") || !api.can("power")) text(host.getString(R.string.altare_access));
             action(body, host.getString(R.string.altare_refresh), this::details);
         });
+    }
+
+    private void overlay() {
+        active = 7;
+        page("Overlay  /  " + name, this::details);
+        ServerOverlay.Settings s = ServerOverlay.Settings.read(host);
+        s.address = serverAddress;
+        FrameLayout preview = new FrameLayout(host);
+        overlayPreview = preview;
+        GradientDrawable scene = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0xff5174b5, 0xff98cfe3, 0xff568a76, 0xff284f47});
+        scene.setCornerRadius(dp(15));
+        preview.setBackground(scene);
+        // Share the space below navigation with the scrolling controls, also in landscape.
+        main.addView(preview, main.indexOfChild(scroll), new LinearLayout.LayoutParams(-1, 0, .38f));
+        TextView cross = label("+", 22, CARD);
+        preview.addView(cross, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        section(host.getString(R.string.hud_preview));
+        TextView sample = new TextView(host);
+        preview.addView(sample);
+        Runnable refresh = () -> {
+            s.style(sample, true);
+            if (preview.getHeight() > 0 && s.vertical) {
+                int lines = (s.fps ? 1 : 0) + (s.memory ? 1 : 0) + (s.ping ? 1 : 0) + (s.tps ? 1 : 0);
+                float available = Math.max(dp(6), preview.getHeight() - dp(24));
+                sample.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+                        Math.min(sample.getTextSize(), available / (1.4f * Math.max(1, lines))));
+            }
+            sample.setText(s.format(60, 1536, 42, 19.9));
+            sample.setVisibility(sample.length() == 0 ? View.GONE : View.VISIBLE);
+        };
+        preview.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot) refresh.run();
+        });
+        refresh.run();
+        LinearLayout master = row();
+        overlaySwitch(master, "Overlay", s.enabled, value -> s.enabled = value);
+        overlaySwitch(master, host.getString(R.string.hud_background), s.background, value -> {
+            s.background = value; refresh.run();
+        });
+        LinearLayout local = row();
+        overlaySwitch(local, "FPS", s.fps, value -> { s.fps = value; refresh.run(); });
+        overlaySwitch(local, host.getString(R.string.hud_memory), s.memory, value -> { s.memory = value; refresh.run(); });
+        LinearLayout remote = row();
+        overlaySwitch(remote, "TPS", s.tps, value -> { s.tps = value; refresh.run(); });
+        overlaySwitch(remote, "Ping", s.ping, value -> { s.ping = value; refresh.run(); });
+        section(host.getString(R.string.hud_position));
+        String[] arrows = {"↖", "↑", "↗", "←", "●", "→", "↙", "↓", "↘"};
+        String[] positions = host.getResources().getStringArray(R.array.hud_positions);
+        Button[] grid = new Button[9];
+        Runnable select = () -> {
+            for (int i = 0; i < grid.length; i++) {
+                boolean chosen = i == s.position;
+                tone(grid[i], chosen ? ACCENT : CARD, chosen ? CARD : BLUE).setSelected(chosen);
+            }
+            refresh.run();
+        };
+        for (int r = 0; r < 3; r++) {
+            LinearLayout line = row();
+            for (int c = 0; c < 3; c++) {
+                int index = r * 3 + c;
+                grid[index] = action(line, arrows[index] + "  " + positions[index], () -> {
+                    s.position = index; select.run();
+                });
+            }
+        }
+        select.run();
+        section(host.getString(R.string.hud_direction));
+        LinearLayout direction = row();
+        Button right = action(direction, host.getString(R.string.hud_right), () -> {});
+        Button down = action(direction, host.getString(R.string.hud_down), () -> {});
+        Runnable orient = () -> {
+            tone(right, s.vertical ? CARD : ACCENT, s.vertical ? BLUE : CARD).setSelected(!s.vertical);
+            tone(down, s.vertical ? ACCENT : CARD, s.vertical ? CARD : BLUE).setSelected(s.vertical);
+            refresh.run();
+        };
+        right.setOnClickListener(v -> { s.vertical = false; orient.run(); });
+        down.setOnClickListener(v -> { s.vertical = true; orient.run(); });
+        orient.run();
+        overlaySlider(R.string.hud_size, 9, 28, 1, s.size, "sp", value -> { s.size = value; refresh.run(); });
+        overlaySlider(R.string.hud_interval, 250, 5000, 250, s.interval, "ms", value -> s.interval = value);
+        text(host.getString(R.string.hud_info));
+        tone(action(body, host.getString(R.string.global_save), () -> {
+            if (s.enabled && !(s.fps || s.memory || s.tps || s.ping)) { message(R.string.hud_choose); return; }
+            if (!s.save(host)) { message(R.string.hud_error); return; }
+            if (host instanceof git.artdeell.mojo.game.GameActivity game) game.reloadServerOverlay();
+            message(R.string.hud_saved);
+            scroll.smoothScrollTo(0, 0);
+        }), ACCENT, CARD);
+    }
+
+    private void overlaySwitch(LinearLayout line, String title, boolean checked, Consumer<Boolean> change) {
+        Switch toggle = new Switch(host);
+        toggle.setText(title);
+        toggle.setTextColor(TEXT);
+        toggle.setTextSize(14);
+        toggle.setBackground(surface(CARD, 12));
+        toggle.setPadding(dp(10), dp(6), dp(10), dp(6));
+        toggle.setMinHeight(dp(48));
+        toggle.setChecked(checked);
+        toggle.setOnCheckedChangeListener((view, value) -> change.accept(value));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
+        params.setMargins(dp(3), dp(3), dp(3), dp(3));
+        line.addView(toggle, params);
+    }
+
+    private void overlaySlider(int title, int min, int max, int step, int initial, String unit, Consumer<Integer> change) {
+        TextView caption = text("");
+        SeekBar slider = new SeekBar(host);
+        slider.setMax((max - min) / step);
+        slider.setProgress((initial - min) / step);
+        slider.setProgressTintList(ColorStateList.valueOf(ACCENT));
+        slider.setThumbTintList(ColorStateList.valueOf(ACCENT));
+        Consumer<Integer> display = value -> {
+            caption.setText(host.getString(title) + "  ·  " + value + " " + unit);
+            slider.setContentDescription(caption.getText());
+        };
+        display.accept(initial);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar bar, int progress, boolean user) {
+                int value = min + progress * step;
+                display.accept(value);
+                change.accept(value);
+            }
+            public void onStartTrackingTouch(SeekBar bar) {}
+            public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        body.addView(slider, -1, dp(48));
     }
 
     private boolean validAddress(String address) {

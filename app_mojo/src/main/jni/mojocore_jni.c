@@ -7,6 +7,12 @@
 extern void mojo_pacer_config(int32_t fps, float hz);
 extern void mojo_pacer_wait(uintptr_t surface);
 extern int32_t mojo_pacer_active(void);
+extern int32_t mojo_pacer_fps(void);
+
+JNIEXPORT jint JNICALL
+Java_git_artdeell_mojo_utils_RustCore_frameRate(JNIEnv *env, jclass cls) {
+    return mojo_pacer_fps();
+}
 
 __attribute__((visibility("default"))) int mojo_pacing_enabled(void) {
     return mojo_pacer_active();

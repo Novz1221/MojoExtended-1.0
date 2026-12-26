@@ -89,6 +89,11 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     public static TouchCharInput touchCharInput;
     private GameView launcherGLView;
+    private git.artdeell.mojo.altare.ServerOverlay serverOverlay;
+
+    public void reloadServerOverlay() {
+        if (serverOverlay != null && !isFinishing()) serverOverlay.reload();
+    }
     private final GameRecorder recorder = new GameRecorder(this);
     private final Runnable refreshAfterResume = () -> {
         if (launcherGLView != null && launcherGLView.isAttachedToWindow()) launcherGLView.refreshSize();
@@ -406,11 +411,17 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     @Override
     protected void onStart() {
         super.onStart();
+        if (launcherGLView != null) {
+            serverOverlay = new git.artdeell.mojo.altare.ServerOverlay(launcherGLView);
+            serverOverlay.reload();
+        }
         PLATFORM.setVisible(true);
     }
 
     @Override
     protected void onStop() {
+        if (serverOverlay != null) serverOverlay.stop();
+        serverOverlay = null;
         recorder.stop();
         PLATFORM.setVisible(false);
         super.onStop();
@@ -666,6 +677,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         GameService.LocalBinder localBinder = (GameService.LocalBinder) service;
         mServiceBinder = localBinder;
         launcherGLView.start(localBinder.isActive);
+        reloadServerOverlay();
         localBinder.isActive = true;
     }
 

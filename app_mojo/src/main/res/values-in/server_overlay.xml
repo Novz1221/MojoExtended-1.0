@@ -1,0 +1,20 @@
+<resources>
+    <string name="hud_preview">Pratinjau · data contoh</string>
+    <string name="hud_background">Latar belakang</string>
+    <string name="hud_memory">Memori</string>
+    <string name="hud_position">Posisi</string>
+    <string-array name="hud_positions">
+        <item>Kiri atas</item><item>Atas</item><item>Kanan atas</item>
+        <item>Kiri</item><item>Tengah</item><item>Kanan</item>
+        <item>Kiri bawah</item><item>Bawah</item><item>Kanan bawah</item>
+    </string-array>
+    <string name="hud_direction">Susunan</string>
+    <string name="hud_right">→ Ke kanan</string>
+    <string name="hud_down">↓ Ke bawah</string>
+    <string name="hud_size">Ukuran teks</string>
+    <string name="hud_interval">Interval pembaruan</string>
+    <string name="hud_info">Overlay muncul di dalam game. RAM menunjukkan memori proses game. FPS dihitung tiap detik. Ping dan TPS mengikuti server yang dipilih saat menyimpan, termasuk saat bermain di dunia lain. Jeda permintaan minimal 3 detik. TPS tampil — jika server tidak menyertakannya dalam status.</string>
+    <string name="hud_choose">Pilih minimal satu statistik.</string>
+    <string name="hud_error">Gagal menyimpan pengaturan overlay.</string>
+    <string name="hud_saved">Pengaturan overlay disimpan.</string>
+</resources>
