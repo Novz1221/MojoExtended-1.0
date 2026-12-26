@@ -47,13 +47,20 @@ final class StatusChart extends View {
         float w = getWidth() / density;
         canvas.save();
         canvas.scale(density, density);
-        paint.setColor(0xffc1ccdd);
-        paint.setTextSize(13);
-        canvas.drawText(title, 14, 23, paint);
+        float h = getHeight() / density;
+        float scale = Math.min(1.45f, getResources().getConfiguration().fontScale);
+        paint.setColor(0x16ffffff);
+        canvas.drawCircle(w, 0, h * .66f, paint);
         paint.setColor(accent);
-        paint.setTextSize(20);
-        if (paint.measureText(current) > w - 28) paint.setTextSize(15);
-        canvas.drawText(current, 14, 49, paint);
+        paint.setTextSize(14 * scale);
+        canvas.drawText(title, 14, h * .24f, paint);
+        paint.setColor(accent);
+        paint.setFakeBoldText(true);
+        paint.setTextSize(21 * scale);
+        float length = paint.measureText(current);
+        if (length > w - 28) paint.setTextSize(Math.max(12, paint.getTextSize() * (w - 28) / length));
+        canvas.drawText(current, 14, h * .52f, paint);
+        paint.setFakeBoldText(false);
         long high = 1;
         for (MinecraftStatus item : samples) high = Math.max(high, value(item));
         float previous = -1;
@@ -63,7 +70,7 @@ final class StatusChart extends View {
             long n = value(samples.get(i));
             if (n < 0) { previous = -1; continue; }
             float x = 14 + dx * i;
-            float y = 90 - 26f * n / high;
+            float y = h * (.88f - .24f * n / high);
             if (previous >= 0) canvas.drawLine(x - dx, previous, x, y, paint);
             canvas.drawCircle(x, y, i == samples.size() - 1 ? 3 : 1.5f, paint);
             previous = y;

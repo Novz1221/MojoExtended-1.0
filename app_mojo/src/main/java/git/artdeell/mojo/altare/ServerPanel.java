@@ -37,8 +37,13 @@ public final class ServerPanel {
     private final TextView heading;
     private final Button previous;
     private final ProgressBar progress;
-    private static final int INK = 0xff10151f, CARD = 0xff1e293b, MINT = 0xff73edc0,
-            WHITE = 0xfff2f6ff, SUB = 0xffb6c5db, BLUE = 0xffa6baff, RED = 0xffffa5aa;
+    private static final int BACKGROUND = 0xfff4f5fa, CARD = 0xffffffff, ACCENT = 0xff234ff2,
+            TEXT = 0xff161b2a, SUB = 0xff535e72, BLUE = 0xff2546bd, RED = 0xffa32a3c;
+    private final LinearLayout navigation, main;
+    private final ScrollView sidebar;
+    private final HorizontalScrollView tabs;
+    private boolean wide;
+    private int active;
     private int generation;
     private final Map<String, ArrayList<MinecraftStatus>> history = new HashMap<>();
     private Runnable repeat;
@@ -55,27 +60,34 @@ public final class ServerPanel {
     public ServerPanel(Activity activity) {
         host = activity;
         store = new TokenStore(host);
-        dialog = new Dialog(host, android.R.style.Theme_Material_NoActionBar);
+        dialog = new Dialog(host, android.R.style.Theme_Material_Light_NoActionBar);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        LinearLayout root = column();
-        root.setBackgroundColor(INK);
-        int pad = Math.round(host.getResources().getDisplayMetrics().density * 18);
-        root.setPadding(pad, pad / 2, pad, 0);
+        LinearLayout root = new LinearLayout(host);
+        root.setBackgroundColor(BACKGROUND);
+        sidebar = new ScrollView(host);
+        sidebar.setBackgroundColor(0xffeaedf6);
+        navigation = column();
+        tabs = new HorizontalScrollView(host);
+        tabs.setHorizontalScrollBarEnabled(false);
+        main = column();
+        root.addView(sidebar, dp(154), -1);
+        root.addView(main, new LinearLayout.LayoutParams(0, -1, 1));
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(dialog.getWindow(), false);
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             androidx.core.graphics.Insets bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
-                    | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
-            view.setPadding(pad + bars.left, pad / 2 + bars.top, pad + bars.right, bars.bottom);
+                    | androidx.core.view.WindowInsetsCompat.Type.displayCutout() | androidx.core.view.WindowInsetsCompat.Type.ime());
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
             return insets;
         });
         root.setFocusableInTouchMode(true);
         LinearLayout header = new LinearLayout(host);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        root.addView(header, -1, -2);
+        main.addView(header, -1, -2);
         previous = button("‹", () -> { if (back != null) back.run(); });
         previous.setTextSize(26);
         previous.setContentDescription(host.getString(R.string.altare_back));
         header.addView(previous, dp(48), dp(48));
-        heading = label("", 21, WHITE);
+        heading = label("", 19, TEXT);
         heading.setTypeface(Typeface.DEFAULT_BOLD);
         heading.setSingleLine();
         heading.setEllipsize(TextUtils.TruncateAt.MIDDLE);
@@ -87,15 +99,32 @@ public final class ServerPanel {
         header.addView(close, dp(48), dp(48));
         progress = new ProgressBar(host, null, android.R.attr.progressBarStyleHorizontal);
         progress.setIndeterminate(true);
-        progress.setIndeterminateTintList(ColorStateList.valueOf(MINT));
+        progress.setIndeterminateTintList(ColorStateList.valueOf(ACCENT));
         progress.setVisibility(View.INVISIBLE);
-        root.addView(progress, -1, dp(6));
-        status = label("", 13, MINT);
-        root.addView(status);
+        main.addView(progress, -1, dp(3));
+        main.addView(tabs, -1, -2);
+        status = label("", 14, BLUE);
+        main.addView(status);
         scroll = new ScrollView(host);
         body = column();
         scroll.addView(body);
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, -2, 1));
+        main.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(() -> {
+            if (!dialog.isShowing()) return;
+            int available = v.getWidth() - v.getPaddingLeft() - v.getPaddingRight();
+            boolean landscape = available >= dp(600) && v.getWidth() > v.getHeight();
+            int rail = Math.max(dp(144), Math.min(dp(208), available / 5));
+            if (sidebar.getLayoutParams().width != rail) {
+                sidebar.getLayoutParams().width = rail;
+                sidebar.requestLayout();
+            }
+            int gutter = Math.max(dp(12), (available - (landscape ? rail : 0) - dp(960)) / 2);
+            main.setPadding(gutter, dp(4), gutter, dp(6));
+            if (landscape != wide || navigation.getParent() == null) {
+                wide = landscape;
+                rebuildNavigation();
+            }
+        }));
         dialog.setContentView(root);
         dialog.setOnKeyListener((d, key, event) -> {
             if (key != android.view.KeyEvent.KEYCODE_BACK || back == null) return false;
@@ -113,9 +142,13 @@ public final class ServerPanel {
     public void show() {
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.show();
-        dialog.getWindow().setLayout(Math.min(host.getResources().getDisplayMetrics().widthPixels, dp(720)), -1);
-        dialog.getWindow().setStatusBarColor(INK);
-        dialog.getWindow().setNavigationBarColor(INK);
+        dialog.getWindow().setLayout(-1, -1);
+        dialog.getWindow().setStatusBarColor(BACKGROUND);
+        dialog.getWindow().setNavigationBarColor(BACKGROUND);
+        androidx.core.view.WindowInsetsControllerCompat controller = androidx.core.view.WindowCompat.getInsetsController(
+                dialog.getWindow(), dialog.getWindow().getDecorView());
+        controller.setAppearanceLightStatusBars(true);
+        controller.setAppearanceLightNavigationBars(true);
         dialog.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         login();
@@ -128,6 +161,63 @@ public final class ServerPanel {
         return layout;
     }
 
+    private void rebuildNavigation() {
+        navigation.removeAllViews();
+        sidebar.removeAllViews();
+        tabs.removeAllViews();
+        boolean server = api != null && selected != null;
+        sidebar.setVisibility(wide ? View.VISIBLE : View.GONE);
+        tabs.setVisibility(!wide && server ? View.VISIBLE : View.GONE);
+        navigation.setOrientation(wide ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        navigation.setPadding(dp(5), wide ? dp(8) : 0, dp(5), 0);
+        if (wide) {
+            sidebar.addView(navigation, -1, -2);
+            TextView logo = label("Mojo", 20, TEXT);
+            logo.setTypeface(Typeface.DEFAULT_BOLD);
+            logo.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_server_stack, 0, 0, 0);
+            logo.setCompoundDrawableTintList(ColorStateList.valueOf(ACCENT));
+            logo.setCompoundDrawablePadding(dp(9));
+            navigation.addView(logo);
+            navigation.addView(label(api == null ? "Altare" : api.team, 13, SUB));
+        } else tabs.addView(navigation, -2, -2);
+        if (api == null) {
+            nav(0, "Altare API", R.drawable.ic_m3_link, () -> { if (back != null) login(); else scroll.smoothScrollTo(0, 0); }, true);
+            nav(1, "Minecraft Java", R.drawable.ic_m3_globe, () -> scroll.fullScroll(View.FOCUS_DOWN), true);
+            return;
+        }
+        nav(0, "Server", R.drawable.ic_server_stack, this::list, true);
+        if (!server) return;
+        nav(1, host.getString(R.string.srv_overview), R.drawable.ic_m3_home, this::details, true);
+        nav(2, host.getString(R.string.altare_files), R.drawable.ic_px_folder, () -> files("/"), api.can("files"));
+        nav(3, host.getString(R.string.srv_plugin), R.drawable.ic_m3_mod, this::plugins, api.can("files"));
+        nav(4, "Log", R.drawable.ic_px_sharelog, this::logs, api.can("files"));
+        nav(5, host.getString(R.string.srv_backup), R.drawable.ic_m3_download, () -> records(true), api.can("backups"));
+        nav(6, host.getString(R.string.srv_activity), R.drawable.ic_m3_bulb, () -> records(false), api.can("activity"));
+    }
+
+    private void nav(int index, String title, int icon, Runnable click, boolean enabled) {
+        boolean current = index == active;
+        int color = current ? ACCENT : TEXT;
+        Button item = tone(button(title, click), current ? 0xffdae3ff : 0x00000000, color);
+        item.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        item.setTextSize(14);
+        item.setEnabled(enabled);
+        item.setSelected(current);
+        if (wide) {
+            Drawable glyph = androidx.core.content.ContextCompat.getDrawable(host, icon).mutate();
+            glyph.setBounds(0, 0, dp(18), dp(18));
+            glyph.setTint(enabled ? color : SUB);
+            item.setCompoundDrawablesRelative(glyph, null, null, null);
+            item.setCompoundDrawablePadding(dp(8));
+        }
+        navigation.addView(item, wide ? -1 : -2, -2);
+        if (current) item.post(() -> {
+            if (item.getParent() != navigation) return;
+            if (wide) sidebar.scrollTo(0, Math.max(0, item.getBottom() - sidebar.getHeight()));
+            else tabs.scrollTo(Math.max(0, item.getLeft() - dp(45)), 0);
+        });
+    }
+
     private void page(String title, Runnable parent) {
         cancelRefresh();
         int current = ++generation;
@@ -138,6 +228,7 @@ public final class ServerPanel {
         status.setVisibility(View.GONE);
         back = parent;
         previous.setVisibility(parent == null ? View.GONE : View.VISIBLE);
+        rebuildNavigation();
         body.post(() -> {
             if (generation != current || !motion()) return;
             for (int i = 0; i < Math.min(9, body.getChildCount()); i++) {
@@ -178,7 +269,7 @@ public final class ServerPanel {
     }
 
     private void section(String title) {
-        TextView view = label(title.toUpperCase(Locale.ROOT), 12, MINT);
+        TextView view = label(title.toUpperCase(Locale.ROOT), 12, SUB);
         view.setTypeface(Typeface.DEFAULT_BOLD);
         view.setLetterSpacing(.09f);
         view.setPadding(dp(6), dp(16), dp(6), dp(6));
@@ -189,11 +280,13 @@ public final class ServerPanel {
         EditText input = new EditText(host);
         input.setSingleLine();
         input.setHint(hint);
-        input.setTextColor(WHITE);
+        input.setTextColor(TEXT);
         input.setHintTextColor(SUB);
         input.setTextSize(15);
         input.setMinHeight(dp(50));
-        input.setBackground(surface(0xff182231, 15));
+        GradientDrawable background = surface(CARD, 12);
+        background.setStroke(dp(1), 0xffd8deeb);
+        input.setBackground(background);
         input.setPadding(dp(14), dp(10), dp(14), dp(10));
         input.setSaveEnabled(false);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
@@ -225,7 +318,7 @@ public final class ServerPanel {
         button.setMinHeight(dp(48));
         button.setPadding(dp(9), dp(8), dp(9), dp(8));
         button.setTextSize(14);
-        tone(button, CARD, WHITE);
+        tone(button, CARD, TEXT);
         if (motion()) Fluid.pressButtons(button);
         button.setSingleLine(false);
         button.setAllCaps(false);
@@ -235,7 +328,7 @@ public final class ServerPanel {
     }
 
     private Button tone(Button button, int color, int foreground) {
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x32ffffff), surface(color, 16), null));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22234ff2), surface(color, 11), null));
         button.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}}, new int[]{0xff8292a6, foreground}));
         return button;
     }
@@ -253,6 +346,28 @@ public final class ServerPanel {
         LinearLayout row = new LinearLayout(host);
         body.addView(row, -1, -2);
         return row;
+    }
+
+    // Measure the available content area after system bars and the navigation rail.
+    private void pair(View left, View right) {
+        int position = body.indexOfChild(left);
+        body.removeView(left);
+        body.removeView(right);
+        LinearLayout group = new LinearLayout(host) {
+            @Override protected void onMeasure(int width, int height) {
+                boolean inline = MeasureSpec.getSize(width) >= dp(460);
+                setOrientation(inline ? HORIZONTAL : VERTICAL);
+                for (int i = 0; i < getChildCount(); i++) {
+                    LayoutParams params = (LayoutParams) getChildAt(i).getLayoutParams();
+                    params.width = inline ? 0 : -1;
+                    params.weight = inline ? 1 : 0;
+                }
+                super.onMeasure(width, height);
+            }
+        };
+        group.addView(left);
+        group.addView(right);
+        body.addView(group, position, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void message(int label) {
@@ -305,6 +420,8 @@ public final class ServerPanel {
 
     private void login() {
         api = null;
+        selected = null;
+        active = 0;
         page(host.getString(R.string.altare_menu), null);
         section("Altare API");
         text(host.getString(R.string.altare_help));
@@ -313,8 +430,8 @@ public final class ServerPanel {
         token.setSaveEnabled(false);
         if (Build.VERSION.SDK_INT >= 26) token.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         CheckBox remember = new CheckBox(host);
-        remember.setTextColor(WHITE);
-        remember.setButtonTintList(ColorStateList.valueOf(MINT));
+        remember.setTextColor(TEXT);
+        remember.setButtonTintList(ColorStateList.valueOf(ACCENT));
         remember.setText(R.string.altare_remember);
         body.addView(remember);
         text(host.getString(R.string.altare_warning));
@@ -323,7 +440,7 @@ public final class ServerPanel {
             String value = token.getText().toString().trim();
             if (!value.matches("alt_[!-~]+")) { message(R.string.altare_token); return; }
             connect(value, remember.isChecked());
-        }), MINT, INK);
+        }), ACCENT, CARD);
         forgetButton(controls);
         section("Minecraft Java");
         EditText address = field("play.example.com:25565");
@@ -331,6 +448,7 @@ public final class ServerPanel {
             String raw = address.getText().toString().trim();
             String ip = raw.contains(":") ? raw : raw + ":25565";
             if (!validAddress(ip)) { message(R.string.srv_invalid); return; }
+            active = 1;
             page("Minecraft Java", this::login);
             network(ip);
         });
@@ -357,6 +475,8 @@ public final class ServerPanel {
     }
 
     private void list() {
+        active = 0;
+        selected = null;
         page("Altare • " + api.team, null);
         section("Minecraft   /   " + servers.length());
         android.content.SharedPreferences favorites = host.getSharedPreferences("altare_favorites", 0);
@@ -383,6 +503,7 @@ public final class ServerPanel {
             card.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             card.setPadding(dp(18), dp(14), dp(12), dp(14));
             card.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_server_stack, 0, 0, 0);
+            card.setCompoundDrawableTintList(ColorStateList.valueOf(ACCENT));
             card.setCompoundDrawablePadding(dp(14));
             Button star = button(pinned ? "★" : "☆", () -> {
                 favorites.edit().putBoolean(key, !pinned).apply();
@@ -390,7 +511,7 @@ public final class ServerPanel {
             });
             star.setContentDescription(host.getString(R.string.srv_fav) + " " + label);
             star.setTextSize(22);
-            line.addView(tone(star, INK, pinned ? 0xffffd781 : SUB), dp(48), dp(52));
+            line.addView(tone(star, BACKGROUND, pinned ? 0xffac6600 : SUB), dp(48), dp(52));
         }
         filter(query, value -> {
             for (int i = 0; i < cards.getChildCount(); i++) {
@@ -408,34 +529,27 @@ public final class ServerPanel {
 
     private void details() {
         task(() -> api.get(id, "/details"), info -> {
+            active = 1;
             page(name, this::list);
             JSONObject location = info.optJSONObject("location");
-            if (location != null) text(location.optString("name"));
             String ip = info.isNull("ip") ? "" : info.optString("ip");
+            String region = location == null ? "" : location.optString("name");
             if (validAddress(ip)) network(ip);
-            section(host.getString(R.string.altare_limits));
-            LinearLayout resources = row();
-            metric(resources, "RAM", selected.optString("memoryMb", "–") + " MB");
-            metric(resources, "CPU", selected.optString("cpuPercent", "–") + "%");
-            metric(resources, "Disk", selected.optString("diskMb", "–") + " MB");
-            section(host.getString(R.string.srv_actions));
             LinearLayout controls = row();
             for (String signal : new String[]{"start", "restart", "stop"}) {
                 String label = Character.toUpperCase(signal.charAt(0)) + signal.substring(1);
                 Button control = action(controls, label, () -> confirm(host.getString(R.string.altare_confirm, label, name), () ->
                         task(() -> api.post(id, "/power", new JSONObject().put("signal", signal)), result ->
                                 message(result.optBoolean("queued") ? R.string.altare_queued : R.string.altare_sent))));
-                if (signal.equals("start")) tone(control, 0xff163e38, MINT);
-                if (signal.equals("stop")) tone(control, 0xff44242f, RED);
+                if (signal.equals("start")) tone(control, 0xffd4f5e9, 0xff076444);
+                if (signal.equals("stop")) tone(control, 0xffffe3e6, RED);
                 control.setEnabled(api.can("power"));
             }
-            LinearLayout content = row();
-            action(content, host.getString(R.string.altare_logs), this::logs).setEnabled(api.can("files"));
-            action(content, host.getString(R.string.altare_files), () -> files("/")).setEnabled(api.can("files"));
-            tone(action(content, host.getString(R.string.srv_plugin), this::plugins), 0xff2e3455, BLUE).setEnabled(api.can("files"));
-            LinearLayout extra = row();
-            action(extra, host.getString(R.string.srv_backup), () -> records(true)).setEnabled(api.can("backups"));
-            action(extra, host.getString(R.string.srv_activity), () -> records(false)).setEnabled(api.can("activity"));
+            section(host.getString(R.string.altare_limits) + (region.isEmpty() ? "" : "  ·  " + region));
+            LinearLayout resources = row();
+            metric(resources, "RAM", selected.optString("memoryMb", "–") + " MB");
+            metric(resources, "CPU", selected.optString("cpuPercent", "–") + "%");
+            metric(resources, "Disk", selected.optString("diskMb", "–") + " MB");
             if (!api.can("backups") || !api.can("activity")) text(host.getString(R.string.srv_scopes));
             if (!api.can("files") || !api.can("power")) text(host.getString(R.string.altare_access));
             action(body, host.getString(R.string.altare_refresh), this::details);
@@ -449,7 +563,7 @@ public final class ServerPanel {
     }
 
     private void metric(LinearLayout row, String key, String value) {
-        TextView card = label(key + "\n" + value, 14, WHITE);
+        TextView card = label(key + "\n" + value, 14, TEXT);
         card.setGravity(Gravity.CENTER);
         card.setBackground(surface(CARD, 16));
         card.setPadding(dp(3), dp(13), dp(3), dp(13));
@@ -459,32 +573,49 @@ public final class ServerPanel {
     }
 
     private void network(String ip) {
-        TextView address = text(ip);
-        address.setTypeface(Typeface.MONOSPACE);
-        address.setTextColor(WHITE);
         LinearLayout actions = row();
-        action(actions, host.getString(R.string.altare_copy), () -> {
+        Button address = action(actions, ip + "  ⧉", () -> {
             host.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Minecraft", ip));
             message(R.string.altare_copied);
         });
+        address.setContentDescription(host.getString(R.string.altare_copy) + " " + ip);
+        address.setSingleLine(true);
+        address.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         if (host instanceof LauncherActivity launcher) {
             tone(action(actions, host.getString(R.string.altare_join), () -> confirm(host.getString(R.string.altare_join_confirm, ip), () -> {
                 dialog.dismiss();
                 launcher.launchSelected(ip);
-            })), MINT, INK);
+            })), ACCENT, CARD);
         }
-        section(host.getString(R.string.srv_overview));
         ArrayList<MinecraftStatus> samples = history.computeIfAbsent(ip, k -> new ArrayList<>());
-        TextView state = text("Minecraft Java");
         LinearLayout graphs = row();
-        StatusChart online = new StatusChart(host, samples, true, MINT);
-        StatusChart latency = new StatusChart(host, samples, false, BLUE);
+        TextView state = label("Minecraft Java", 15, 0xff452a01);
+        state.setTypeface(Typeface.DEFAULT_BOLD);
+        state.setGravity(Gravity.CENTER_VERTICAL);
+        state.setPadding(dp(12), dp(6), dp(12), dp(6));
+        state.setMaxLines(4);
+        state.setEllipsize(TextUtils.TruncateAt.END);
+        state.setBackground(surface(0xffffc464, 13));
+        StatusChart online = new StatusChart(host, samples, true, CARD);
+        StatusChart latency = new StatusChart(host, samples, false, CARD);
+        int chartHeight = dp(Math.round(98 * Math.min(1.45f, Math.max(1f, host.getResources().getConfiguration().fontScale))));
         for (StatusChart chart : new StatusChart[]{online, latency}) {
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(104), 1);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, chartHeight, 1);
             params.setMargins(dp(3), dp(3), dp(3), dp(3));
-            chart.setBackground(surface(CARD, 18));
+            chart.setBackground(surface(chart == online ? ACCENT : 0xffbc4138, 13));
             graphs.addView(chart, params);
         }
+        LinearLayout stateRow = row();
+        graphs.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(() -> {
+            if (!graphs.isAttachedToWindow()) return;
+            boolean inline = graphs.getWidth() >= dp(435);
+            LinearLayout target = inline ? graphs : stateRow;
+            if (state.getParent() == target) return;
+            if (state.getParent() != null) ((LinearLayout) state.getParent()).removeView(state);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(inline ? 0 : -1, inline ? chartHeight : -2, inline ? 1 : 0);
+            params.setMargins(dp(3), dp(3), dp(3), dp(3));
+            target.addView(state, params);
+        }));
         int page = generation;
         Runnable sample = () -> {
             if (!dialog.isShowing() || page != generation || online.loading) return;
@@ -499,19 +630,20 @@ public final class ServerPanel {
                     online.loading = false;
                     if (samples.size() == 24) samples.remove(0);
                     samples.add(value);
-                    state.setTextColor(value == null ? SUB : MINT);
-                    state.setText(value == null ? host.getString(R.string.altare_unknown) : "●  Online    " + value.version);
+                    state.setText(value == null ? host.getString(R.string.altare_unknown) : "●  Online\n" + value.version);
                     online.refresh(motion());
                     latency.refresh(motion());
                 });
             });
         };
-        action(body, host.getString(R.string.altare_players), sample);
+        LinearLayout sampling = row();
+        action(sampling, host.getString(R.string.altare_players), sample);
         CheckBox auto = new CheckBox(host);
         auto.setTextColor(SUB);
-        auto.setText(R.string.srv_sample);
-        auto.setButtonTintList(ColorStateList.valueOf(MINT));
-        body.addView(auto);
+        auto.setText("Auto · 15 s");
+        auto.setContentDescription(host.getString(R.string.srv_sample));
+        auto.setButtonTintList(ColorStateList.valueOf(ACCENT));
+        sampling.addView(auto, new LinearLayout.LayoutParams(0, dp(48), 1));
         auto.setOnCheckedChangeListener((v, enabled) -> {
             cancelRefresh();
             if (!enabled) return;
@@ -529,6 +661,7 @@ public final class ServerPanel {
 
     private void records(boolean backups) {
         task(() -> api.get(id, backups ? "/backups" : "/activity").getJSONArray("items"), items -> {
+            active = backups ? 5 : 6;
             page(host.getString(backups ? R.string.srv_backup : R.string.srv_activity), this::details);
             section(name);
             if (backups) action(body, host.getString(R.string.srv_create_backup), () ->
@@ -554,6 +687,7 @@ public final class ServerPanel {
 
     private void logs() {
         task(() -> read("/logs/latest.log"), log -> {
+            active = 4;
             page(name + " • latest.log", this::details);
             section(host.getString(R.string.srv_log_tail));
             EditText search = field(host.getString(R.string.srv_search));
@@ -567,6 +701,7 @@ public final class ServerPanel {
             output.setTextIsSelectable(true);
             action(body, host.getString(R.string.altare_refresh), this::logs);
             output.setBackground(surface(0xff090e16, 14));
+            output.setTextColor(0xffd6e4fa);
             filter(search, value -> {
                 StringBuilder found = new StringBuilder();
                 for (String line : tail.split("\n")) if (line.toLowerCase(Locale.ROOT).contains(value)) found.append(line).append('\n');
@@ -597,6 +732,7 @@ public final class ServerPanel {
     private void files(String path) {
         task(() -> directory(path), items -> {
             String parent = path.substring(0, Math.max(1, path.lastIndexOf('/')));
+            active = 2;
             page(name + " • " + path, path.equals("/") ? this::details : () -> files(parent));
             LinearLayout controls = row();
             action(controls, host.getString(R.string.srv_new_file), () -> change(path, null, false));
@@ -619,7 +755,7 @@ public final class ServerPanel {
         CheckBox size = new CheckBox(host);
         size.setText(R.string.srv_sort);
         size.setTextColor(SUB);
-        size.setButtonTintList(ColorStateList.valueOf(MINT));
+        size.setButtonTintList(ColorStateList.valueOf(ACCENT));
         body.addView(size);
         LinearLayout rows = column();
         body.addView(rows, -1, -2);
@@ -653,9 +789,10 @@ public final class ServerPanel {
                         else edit(path, full);
                     });
                     open.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-                    open.setTextColor(!file ? BLUE : plugins && leaf.endsWith(".jar") ? MINT : WHITE);
+                    open.setTextColor(!file ? BLUE : plugins && leaf.endsWith(".jar") ? 0xff076444 : TEXT);
                     if (!file) {
                         open.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_px_folder, 0, 0, 0);
+                        open.setCompoundDrawableTintList(ColorStateList.valueOf(BLUE));
                         open.setCompoundDrawablePadding(dp(12));
                     }
                     Button menu = button("•••", options);
@@ -695,7 +832,7 @@ public final class ServerPanel {
         if (file && !plugin) action(body, host.getString(R.string.srv_copy), () ->
                 task(() -> api.post(id, "/files/copy", new JSONObject().put("location", path)), ignored -> reload.run()));
         tone(action(body, host.getString(R.string.srv_delete), () -> confirm(host.getString(R.string.srv_delete_confirm, path, name), () ->
-                task(() -> api.post(id, "/files/delete", new JSONObject().put("paths", new JSONArray().put(path))), ignored -> reload.run()))), 0xff44242f, RED);
+                task(() -> api.post(id, "/files/delete", new JSONObject().put("paths", new JSONArray().put(path))), ignored -> reload.run()))), 0xffffe3e6, RED);
     }
 
     private void move(String path, String target, Runnable reload) {
@@ -728,16 +865,18 @@ public final class ServerPanel {
                 if (directory) return api.post(id, "/files/directories", new JSONObject().put("path", folder).put("name", value));
                 return api.post(id, "/files/write", new JSONObject().put("path", target).put("content", content));
             }, ignored -> files(folder));
-        }), MINT, INK);
+        }), ACCENT, CARD);
     }
 
     private void plugins() {
+        active = 3;
         page(host.getString(R.string.srv_plugin), this::details);
         section(name + "  /  Modrinth");
         EditText query = field("LuckPerms, WorldEdit…");
         EditText version = field(host.getString(R.string.srv_version));
+        pair(query, version);
         LinearLayout buttons = row();
-        tone(action(buttons, host.getString(R.string.srv_search), () -> searchPlugins(query.getText().toString().trim(), version.getText().toString().trim())), MINT, INK);
+        tone(action(buttons, host.getString(R.string.srv_search), () -> searchPlugins(query.getText().toString().trim(), version.getText().toString().trim())), ACCENT, CARD);
         action(buttons, "/plugins", () -> files("/plugins"));
         section(host.getString(R.string.srv_collection));
         text(host.getString(R.string.srv_plugin_tip));
