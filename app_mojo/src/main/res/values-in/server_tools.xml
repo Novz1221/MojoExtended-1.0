@@ -1,0 +1,35 @@
+<resources>
+    <string name="srv_quick">Gabung cepat</string>
+    <string name="srv_invalid">Periksa kembali alamat atau nama.</string>
+    <string name="srv_overview">Ringkasan</string>
+    <string name="srv_fav">Favorit</string>
+    <string name="srv_players">Pemain</string>
+    <string name="srv_response">Respons</string>
+    <string name="srv_sample">Cek tiap 15 detik saat halaman ini terbuka</string>
+    <string name="srv_backup">Cadangan</string>
+    <string name="srv_create_backup">Buat cadangan</string>
+    <string name="srv_activity">Aktivitas</string>
+    <string name="srv_scopes">Opsional: servers:backups untuk cadangan dan servers:activity untuk riwayat.</string>
+    <string name="srv_search">Cari</string>
+    <string name="srv_new_file">File baru</string>
+    <string name="srv_new_folder">Folder baru</string>
+    <string name="srv_move">Pindah / ganti nama</string>
+    <string name="srv_copy">Duplikat</string>
+    <string name="srv_delete">Hapus</string>
+    <string name="srv_delete_confirm">Hapus permanen %1$s dari %2$s beserta seluruh isi folder?</string>
+    <string name="srv_exists">Nama sudah dipakai. Tidak ada perubahan.</string>
+    <string name="srv_empty">Tidak ada hasil</string>
+    <string name="srv_more">Tampilkan lagi</string>
+    <string name="srv_sort">Urutkan berdasarkan ukuran</string>
+    <string name="srv_plugin">Plugin</string>
+    <string name="srv_enable">Aktifkan</string>
+    <string name="srv_disable">Nonaktifkan</string>
+    <string name="srv_plugin_tip">Status JAR mengikuti nama file. Restart server untuk menerapkan perubahan. Periksa dependensi dan hapus versi ganda sebelum restart.</string>
+    <string name="srv_install">Unduh %1$s ke /plugins di %2$s? Pilih plugin tepercaya yang sesuai dengan server. Dependensi tidak dipasang otomatis.</string>
+    <string name="srv_pending">Unduhan diminta. Muat ulang Plugin untuk memeriksa file.</string>
+    <string name="srv_version">Versi Minecraft (opsional)</string>
+    <string name="srv_collection">File terpasang</string>
+    <string name="srv_close">Tutup</string>
+    <string name="srv_actions">Tindakan</string>
+    <string name="srv_log_tail">24.000 karakter terakhir</string>
+</resources>

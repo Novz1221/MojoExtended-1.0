@@ -8,7 +8,20 @@ import java.nio.charset.StandardCharsets;
 
 /** Java Edition Server List Ping for the address returned by the selected Altare server. */
 final class MinecraftStatus {
-    static String players(String address) throws Exception {
+    final int online, max;
+    final long response;
+    final String version;
+
+    private MinecraftStatus(JSONObject data, long millis) {
+        JSONObject players = data.optJSONObject("players");
+        online = players == null ? -1 : players.optInt("online", -1);
+        max = players == null ? -1 : players.optInt("max", -1);
+        response = millis;
+        JSONObject info = data.optJSONObject("version");
+        version = info == null ? "" : info.optString("name");
+    }
+
+    static MinecraftStatus fetch(String address) throws Exception {
         int split = address.lastIndexOf(':');
         String host = address.substring(0, split);
         int port = Integer.parseInt(address.substring(split + 1));
@@ -29,6 +42,7 @@ final class MinecraftStatus {
             OutputStream out = socket.getOutputStream();
             writeVarInt(out, bytes.size());
             bytes.writeTo(out);
+            long sent = android.os.SystemClock.elapsedRealtime();
             out.write(new byte[]{1, 0});
             out.flush();
             DataInputStream in = new DataInputStream(socket.getInputStream());
@@ -38,8 +52,8 @@ final class MinecraftStatus {
             if (length > packet) throw new IOException();
             byte[] json = new byte[length];
             in.readFully(json);
-            JSONObject players = new JSONObject(new String(json, StandardCharsets.UTF_8)).getJSONObject("players");
-            return players.getInt("online") + " / " + players.getInt("max");
+            return new MinecraftStatus(new JSONObject(new String(json, StandardCharsets.UTF_8)),
+                    android.os.SystemClock.elapsedRealtime() - sent);
         }
     }
 

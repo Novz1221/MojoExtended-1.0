@@ -26,6 +26,7 @@ final class AltareApi {
         team = tenant.getString("name");
         servers = "/tenants/" + Uri.encode(tenant.getString("id")) + "/servers";
         JSONArray permissions = self.getJSONArray("scopes");
+        scopes.clear();
         for (int i = 0; i < permissions.length(); i++) scopes.add(permissions.getString(i));
         return request(servers, null).getJSONArray("items");
     }
@@ -59,18 +60,35 @@ final class AltareApi {
             }
             int code = http.getResponseCode();
             if (code < 200 || code >= 300) throw new Failure(code);
-            try (InputStream in = http.getInputStream()) {
+            JSONObject result = new JSONObject(read(http));
+            if (code == 202) result.put("queued", true);
+            return result;
+        } finally { http.disconnect(); }
+    }
+
+    // Public catalog requests never carry the team token.
+    static String catalog(String path) throws Exception {
+        HttpsURLConnection http = (HttpsURLConnection) new URL("https://api.modrinth.com/v2/" + path).openConnection();
+        try {
+            http.setConnectTimeout(10000);
+            http.setReadTimeout(15000);
+            http.setInstanceFollowRedirects(false);
+            http.setRequestProperty("User-Agent", "Novz1221/MojoExtended/1.0.1 (github.com/Novz1221/MojoExtended-1.0)");
+            if (http.getResponseCode() != 200) throw new IOException();
+            return read(http);
+        } finally { http.disconnect(); }
+    }
+
+    private static String read(HttpsURLConnection http) throws IOException {
+        try (InputStream in = http.getInputStream()) {
                 ByteArrayOutputStream data = new ByteArrayOutputStream();
                 byte[] block = new byte[8192];
                 for (int n; (n = in.read(block)) != -1;) {
                     if (data.size() + n > 2 * 1024 * 1024) throw new Failure(413);
                     data.write(block, 0, n);
                 }
-                JSONObject result = new JSONObject(data.toString("UTF-8"));
-                if (code == 202) result.put("queued", true);
-                return result;
-            }
-        } finally { http.disconnect(); }
+                return data.toString("UTF-8");
+        }
     }
 
     static final class Failure extends IOException {
