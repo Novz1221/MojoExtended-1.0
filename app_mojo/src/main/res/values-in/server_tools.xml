@@ -39,4 +39,12 @@
     <string name="srv_close">Tutup</string>
     <string name="srv_actions">Tindakan</string>
     <string name="srv_log_tail">24.000 karakter terakhir</string>
+    <string name="srv_console_access">Console: gunakan servers:schedules untuk mengirim perintah dan servers:files untuk membaca logs/latest.log.</string>
+    <string name="srv_console_help">Kirim satu perintah Minecraft lewat Altare Schedules. Perintah bisa muncul di riwayat tim. Jangan masukkan kata sandi atau token.</string>
+    <string name="srv_console_hint">Satu perintah, contoh: list</string>
+    <string name="srv_console_send">Kirim</string>
+    <string name="srv_console_wait">Mengirim perintah…</string>
+    <string name="srv_console_failed">Pengiriman belum bisa dipastikan. Periksa log server dan Schedules di Altare sebelum mengirim ulang.</string>
+    <string name="srv_console_cleanup">Altare menerima permintaan. Periksa Mojo Console di Schedules dan hapus tugas setelah selesai.</string>
+    <string name="srv_console_log_error">Tidak bisa membaca logs/latest.log. Periksa status server, ukuran log, dan izin file.</string>
 </resources>

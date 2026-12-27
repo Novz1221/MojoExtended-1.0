@@ -69,7 +69,55 @@ final class AltareApi {
         } finally { http.disconnect(); }
     }
 
+    // Altare's documented on-demand command: February 31 never triggers automatically.
+    boolean sendCommand(String server, String command) throws Exception {
+        JSONObject schedule = post(server, "/schedules", new JSONObject()
+                .put("name", "Mojo Console " + System.currentTimeMillis())
+                .put("minute", "0").put("hour", "0").put("day_of_month", "31")
+                .put("month", "2").put("day_of_week", "*").put("is_active", true));
+        if (schedule.optJSONObject("schedule") != null) schedule = schedule.getJSONObject("schedule");
+        long key = schedule.getLong("id");
+        String path = "/schedules/" + key;
+        boolean submitted = false;
+        try {
+            post(server, path + "/tasks", new JSONObject().put("action", "command")
+                    .put("payload", command).put("time_offset", 0));
+            post(server, path + "/run", new JSONObject());
+            submitted = true;
+        } finally {
+            if (!submitted) removeSchedule(server, path);
+        }
+        // Never delete a task while Altare still has it queued. Never replay a POST.
+        try {
+            for (int attempt = 0; attempt < 3; attempt++) {
+                Thread.sleep(1000L << attempt);
+                JSONArray schedules = get(server, "/schedules").getJSONArray("items");
+                for (int i = 0; i < schedules.length(); i++) {
+                    JSONObject s = schedules.getJSONObject(i);
+                    if (s.optLong("id") != key) continue;
+                    if (!s.isNull("lastRunAt") && !s.optBoolean("isProcessing", true)) {
+                        return removeSchedule(server, path);
+                    }
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception ignored) { /* The run was accepted even if cleanup failed. */ }
+        return false;
+    }
+
+    private boolean removeSchedule(String server, String path) {
+        try {
+            request(servers + "/" + Uri.encode(server) + path, null, "DELETE");
+            return true;
+        } catch (Exception ignored) { return false; }
+    }
+
     private JSONObject request(String path, JSONObject body) throws Exception {
+        return request(path, body, body == null ? "GET" : "POST");
+    }
+
+    private JSONObject request(String path, JSONObject body, String method) throws Exception {
         HttpsURLConnection http = (HttpsURLConnection) new URL(BASE + path).openConnection();
         try {
             http.setInstanceFollowRedirects(false);
@@ -78,9 +126,9 @@ final class AltareApi {
             http.setReadTimeout(15000);
             http.setRequestProperty("Authorization", "Bearer " + token);
             http.setRequestProperty("Accept", "application/json");
+            http.setRequestMethod(method);
             if (body != null) {
                 byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
-                http.setRequestMethod("POST");
                 http.setRequestProperty("Content-Type", "application/json");
                 http.setDoOutput(true);
                 http.setFixedLengthStreamingMode(payload.length);
@@ -88,7 +136,8 @@ final class AltareApi {
             }
             int code = http.getResponseCode();
             if (code < 200 || code >= 300) throw new Failure(code);
-            JSONObject result = new JSONObject(read(http));
+            String response = code == 204 ? "" : read(http).trim();
+            JSONObject result = response.isEmpty() ? new JSONObject() : new JSONObject(response);
             if (code == 202) result.put("queued", true);
             return result;
         } finally { http.disconnect(); }

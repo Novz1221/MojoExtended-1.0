@@ -260,7 +260,7 @@ public final class ServerPanel {
             TextView logo = label("Mojo", 20, TEXT);
             logo.setTypeface(Typeface.DEFAULT_BOLD);
             logo.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_altare_bloom, 0, 0, 0);
-            logo.setCompoundDrawableTintList(ColorStateList.valueOf(ACCENT));
+            androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(logo, ColorStateList.valueOf(ACCENT));
             logo.setCompoundDrawablePadding(dp(9));
             navigation.addView(logo);
             navigation.addView(label(api == null ? "Altare" : api.team, 13, SUB));
@@ -273,6 +273,7 @@ public final class ServerPanel {
         nav(0, "Server", R.drawable.ic_server_stack, this::list, true);
         if (!server) return;
         nav(1, host.getString(R.string.srv_overview), R.drawable.ic_m3_home, this::details, true);
+        nav(8, "Console", R.drawable.ic_px_console, this::console, true);
         nav(7, "Overlay", R.drawable.ic_m3_paint, this::overlay, true);
         nav(2, host.getString(R.string.altare_files), R.drawable.ic_px_folder, () -> files("/"), api.can("files"));
         nav(3, host.getString(R.string.srv_plugin), R.drawable.ic_m3_mod, this::plugins, api.can("files"));
@@ -530,6 +531,7 @@ public final class ServerPanel {
         page(host.getString(R.string.altare_menu), null);
         section("Altare API");
         text(host.getString(R.string.altare_help));
+        text(host.getString(R.string.srv_console_access));
         EditText token = field("alt_…");
         token.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         token.setSaveEnabled(false);
@@ -612,7 +614,7 @@ public final class ServerPanel {
             card.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             card.setPadding(dp(18), dp(14), dp(12), dp(14));
             card.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_server_stack, 0, 0, 0);
-            card.setCompoundDrawableTintList(ColorStateList.valueOf(ACCENT));
+            androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(card, ColorStateList.valueOf(ACCENT));
             card.setCompoundDrawablePadding(dp(14));
             Button star = button(pinned ? "★" : "☆", () -> {
                 favorites.edit().putBoolean(key, !pinned).apply();
@@ -647,6 +649,7 @@ public final class ServerPanel {
                 if (signal.equals("stop")) tone(control, CORAL, RED);
                 control.setEnabled(api.can("power"));
             }
+            action(body, "Console", this::console);
             section(host.getString(R.string.altare_limits) + (region.isEmpty() ? "" : "  ·  " + region));
             LinearLayout resources = row();
             metric(resources, "RAM", selected.optString("memoryMb", "–") + " MB");
@@ -929,6 +932,85 @@ public final class ServerPanel {
         return api.get(id, "/files/contents?path=" + Uri.encode(path)).getString("content");
     }
 
+    private void console() {
+        active = 8;
+        page("Console  /  " + name, this::details);
+        AltareApi client = api;
+        String server = id;
+        boolean send = client.can("schedules"), logs = client.can("files");
+        if (!send || !logs) text(host.getString(R.string.srv_console_access));
+        TextView state = text(host.getString(R.string.srv_console_help));
+        EditText input = field(host.getString(R.string.srv_console_hint));
+        input.setTypeface(Typeface.MONOSPACE);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND);
+        input.setEnabled(send);
+        LinearLayout controls = row();
+        TextView output = text("");
+        output.setTypeface(Typeface.MONOSPACE);
+        output.setTextSize(12);
+        output.setTextIsSelectable(true);
+        output.setBackground(surface(0xff090e16, 14));
+        output.setVisibility(logs ? View.VISIBLE : View.GONE);
+        boolean[] refreshing = {false};
+        Runnable refresh = () -> {
+            if (!logs || refreshing[0] || output.getParent() != body || busy || !dialog.isShowing()) return;
+            refreshing[0] = true;
+            worker.execute(() -> {
+                String result;
+                try {
+                    String raw = client.get(server, "/files/contents?path=" + Uri.encode("/logs/latest.log")).getString("content").trim();
+                    String tail = raw.substring(Math.max(0, raw.length() - 6000));
+                    String[] lines = tail.split("\n");
+                    StringBuilder recent = new StringBuilder();
+                    for (int i = Math.max(0, lines.length - 16); i < lines.length; i++) recent.append(lines[i]).append('\n');
+                    result = recent.toString().trim();
+                } catch (Exception e) { result = host.getString(R.string.srv_console_log_error); }
+                String value = result;
+                host.runOnUiThread(() -> {
+                    refreshing[0] = false;
+                    if (output.getParent() == body && dialog.isShowing()) output.setText(value);
+                });
+            });
+        };
+        Runnable submit = () -> {
+            if (busy || !send || input.getParent() != body) return;
+            String original = input.getText().toString();
+            String command = original.trim().replaceFirst("^/", "").trim();
+            if (command.isEmpty() || command.matches("(?s).*\\p{Cntrl}.*")) {
+                input.setError(host.getString(R.string.srv_console_hint));
+                return;
+            }
+            state.setText(R.string.srv_console_wait);
+            task(() -> {
+                try { return client.sendCommand(server, command) ? R.string.altare_sent : R.string.srv_console_cleanup; }
+                catch (AltareApi.Failure e) {
+                    if (e.code == 403) return R.string.altare_denied;
+                    return R.string.srv_console_failed;
+                } catch (Exception e) { return R.string.srv_console_failed; }
+            }, message -> {
+                state.setText(message);
+                if (message == R.string.altare_sent || message == R.string.srv_console_cleanup) {
+                    if (original.contentEquals(input.getText())) input.setText("");
+                    refresh.run();
+                }
+            });
+        };
+        tone(action(controls, host.getString(R.string.srv_console_send), submit), ACCENT, CARD).setEnabled(send);
+        input.setOnEditorActionListener((v, action, event) -> {
+            if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEND ||
+                    (event != null && event.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER)) {
+                if (event == null || (event.getAction() == android.view.KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0)) submit.run();
+                return true;
+            }
+            return false;
+        });
+        if (logs) {
+            action(controls, host.getString(R.string.altare_refresh), refresh);
+            refresh.run();
+        }
+    }
+
     private void logs() {
         task(() -> read("/logs/latest.log"), log -> {
             active = 4;
@@ -1106,7 +1188,7 @@ public final class ServerPanel {
                     open.setTextColor(!file ? BLUE : TEXT);
                     if (!file) {
                         open.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_px_folder, 0, 0, 0);
-                        open.setCompoundDrawableTintList(ColorStateList.valueOf(BLUE));
+                        androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(open, ColorStateList.valueOf(BLUE));
                         open.setCompoundDrawablePadding(dp(12));
                     }
                     Button menu = button("•••", options);
