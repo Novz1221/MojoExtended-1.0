@@ -205,11 +205,10 @@ public final class ServerPanel {
         }
         int gutter = Math.max(dp(12), (available - rail - dp(960)) / 2);
         main.setPadding(gutter, dp(4), gutter, dp(4));
-        layoutWorkspace(available, h);
-        if (landscape != wide || navigation.getParent() == null) {
-            wide = landscape;
-            rebuildNavigation();
-        }
+        boolean rebuild = landscape != wide || navigation.getParent() == null;
+        wide = landscape;
+        if (rebuild) rebuildNavigation();
+        layoutWorkspace(available - rail - 2 * gutter, h);
     }
 
     private void layoutWorkspace(int width, int height) {
@@ -286,6 +285,9 @@ public final class ServerPanel {
         boolean current = index == active;
         if (!wide && !current) {
             ImageButton shortcut = new ImageButton(host);
+            // Pixel icons have different intrinsic sizes, up to 120dp. Fit them inside the tap target.
+            shortcut.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            shortcut.setPadding(dp(12), dp(12), dp(12), dp(12));
             shortcut.setImageResource(icon);
             shortcut.setImageTintList(ColorStateList.valueOf(enabled ? TEXT : 0xff937d99));
             shortcut.setContentDescription(title);
@@ -758,7 +760,8 @@ public final class ServerPanel {
     }
 
     private void overlaySwitch(LinearLayout line, String title, boolean checked, Consumer<Boolean> change) {
-        Switch toggle = new Switch(host);
+        androidx.appcompat.widget.SwitchCompat toggle = new androidx.appcompat.widget.SwitchCompat(host);
+        toggle.setShowText(false);
         toggle.setText(title);
         toggle.setTextColor(TEXT);
         toggle.setTextSize(14);
