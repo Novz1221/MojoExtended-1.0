@@ -1,5 +1,8 @@
 <resources>
-    <string name="altare_menu">Server • Altare</string>
+    <string name="altare_menu">Altare • Aternos</string>
+    <string name="aternos_address">Enter the Java address and port from Connect. Default: 25565. If unavailable, try the DynIP and port. DynIP changes after each restart.</string>
+    <string name="aternos_remove">Remove %1$s from this device?</string>
+    <string name="aternos_panel">Links open the official panel in your browser. Check which server is selected there before making changes.</string>
     <string name="altare_help">In Altare, open Team → Settings → API tokens. Limit the token to your Minecraft server. Select servers:view, plus servers:power for controls and servers:files for files and Minecraft logs.</string>
     <string name="altare_remember">Remember encrypted token on this device</string>
     <string name="altare_warning">Only use trusted mods. Mods run with the same app permissions.</string>

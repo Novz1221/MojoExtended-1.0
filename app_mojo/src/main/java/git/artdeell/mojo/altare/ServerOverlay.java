@@ -140,7 +140,7 @@ public final class ServerOverlay {
             long free = stats == null ? -1 : stats.optLong("freeMiB", -1);
             double rate = stats == null ? -1 : stats.optDouble("tps", -1);
             if (!(rate >= 0 && Double.isFinite(rate))) rate = status == null ? -1 : status.tps;
-            CharSequence text = s.format(parent.getContext(), status != null || stats != null ? 1 : 0,
+            CharSequence text = s.format(parent.getContext(), (status != null && !status.offline) || stats != null ? 1 : 0,
                     free, status == null ? -1 : status.response, rate);
             main.post(() -> {
                 if (settings != s) return;

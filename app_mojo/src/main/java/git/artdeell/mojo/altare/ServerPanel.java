@@ -65,6 +65,7 @@ public final class ServerPanel {
     private JSONObject selected;
     private String id, name;
     private String serverAddress = "";
+    private boolean aternos;
     private String pluginQuery = "", pluginVersion = "";
     private Runnable back;
     private boolean busy;
@@ -249,7 +250,7 @@ public final class ServerPanel {
         navigation.removeAllViews();
         sidebar.removeAllViews();
         tabs.removeAllViews();
-        boolean server = api != null && selected != null;
+        boolean server = aternos ? active != 0 : api != null && selected != null;
         sidebar.setVisibility(wide ? View.VISIBLE : View.GONE);
         tabs.setVisibility(!wide && server ? View.VISIBLE : View.GONE);
         navigation.setOrientation(wide ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
@@ -262,8 +263,17 @@ public final class ServerPanel {
             androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(logo, ColorStateList.valueOf(ACCENT));
             logo.setCompoundDrawablePadding(dp(9));
             navigation.addView(logo);
-            navigation.addView(label(api == null ? "Altare" : api.team, 13, SUB));
+            navigation.addView(label(aternos ? "Aternos" : api == null ? "Altare" : api.team, 13, SUB));
         } else tabs.addView(navigation, -2, -2);
+        if (aternos) {
+            nav(0, "Aternos", R.drawable.ic_server_stack, this::aternosList, true);
+            if (server) {
+                nav(1, host.getString(R.string.srv_overview), R.drawable.ic_m3_home, this::aternosDetails, true);
+                nav(7, "Overlay", R.drawable.ic_m3_paint, this::overlay, true);
+            }
+            nav(9, "Altare", R.drawable.ic_m3_link, this::returnToAltare, true);
+            return;
+        }
         if (api == null) {
             nav(0, "Altare API", R.drawable.ic_m3_link, () -> { if (back != null) login(); else scroll.smoothScrollTo(0, 0); }, true);
             nav(1, "Minecraft Java", R.drawable.ic_m3_globe, () -> scroll.fullScroll(View.FOCUS_DOWN), true);
@@ -531,6 +541,7 @@ public final class ServerPanel {
         selected = null;
         active = 0;
         page(host.getString(R.string.altare_menu), null);
+        action(body, "Aternos  ›", this::aternosList);
         section("Altare API");
         text(host.getString(R.string.altare_help));
         text(host.getString(R.string.srv_console_access));
@@ -589,6 +600,7 @@ public final class ServerPanel {
         active = 0;
         selected = null;
         page("Altare • " + api.team, null);
+        action(body, "Aternos  ›", this::aternosList);
         section("Minecraft   /   " + servers.length());
         android.content.SharedPreferences favorites = host.getSharedPreferences("altare_favorites", 0);
         EditText query = field(host.getString(R.string.srv_search));
@@ -632,6 +644,78 @@ public final class ServerPanel {
         });
     }
 
+    private void returnToAltare() {
+        aternos = false;
+        if (api == null) login(); else list();
+    }
+
+    private void aternosList() {
+        aternos = true;
+        active = 0;
+        page("Aternos", this::returnToAltare);
+        android.content.SharedPreferences saved = host.getSharedPreferences("aternos_servers", 0);
+        section("Minecraft Java");
+        EditText input = field("example.aternos.me:25565");
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        text(host.getString(R.string.aternos_address));
+        tone(action(body, host.getString(R.string.srv_quick), () -> {
+            String address = input.getText().toString().trim().toLowerCase(Locale.ROOT);
+            if (!address.contains(":")) address += ":25565";
+            if (!validAddress(address) || !address.matches("[a-z0-9][a-z0-9-]{0,62}\\.aternos\\.(me|host):[0-9]+")) {
+                message(R.string.srv_invalid);
+                return;
+            }
+            saved.edit().putBoolean(address, true).apply();
+            openAternos(address);
+        }), ACCENT, CARD);
+        action(body, "Aternos ↗", () -> openPanel("servers"));
+        Set<String> addresses = new TreeSet<>(saved.getAll().keySet());
+        section("Server   /   " + addresses.size());
+        for (String address : addresses) {
+            LinearLayout line = row();
+            action(line, address, () -> openAternos(address));
+            Button remove = button("×", () -> confirm(host.getString(R.string.aternos_remove, address), () -> {
+                saved.edit().remove(address).apply();
+                history.remove(address);
+                aternosList();
+            }));
+            remove.setContentDescription(host.getString(R.string.aternos_remove, address));
+            line.addView(tone(remove, RED, CORAL), dp(48), dp(48));
+        }
+    }
+
+    private void openAternos(String address) {
+        serverAddress = address;
+        name = address.substring(0, address.indexOf(':'));
+        aternosDetails();
+    }
+
+    private void aternosDetails() {
+        active = 1;
+        page(name, this::aternosList);
+        network(serverAddress);
+        LinearLayout controls = row();
+        action(controls, host.getString(R.string.altare_refresh), this::aternosDetails);
+        action(controls, "Overlay", this::overlay);
+        section("Aternos.org ↗");
+        text(host.getString(R.string.aternos_panel));
+        tone(action(body, "Start / Stop / Restart ↗", () -> openPanel("server")), ACCENT, CARD);
+        LinearLayout links = row();
+        action(links, "Console ↗", () -> openPanel("console"));
+        action(links, "Log ↗", () -> openPanel("log"));
+        action(links, host.getString(R.string.altare_files) + " ↗", () -> openPanel("files"));
+        action(body, host.getString(R.string.srv_backup) + " ↗", () -> openPanel("backups"));
+    }
+
+    private void openPanel(String path) {
+        try {
+            host.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    Uri.parse("https://aternos.org/" + path + "/")));
+        } catch (android.content.ActivityNotFoundException e) {
+            text("https://aternos.org/" + path + "/").setTextIsSelectable(true);
+        }
+    }
+
     private void details() {
         task(() -> api.get(id, "/details"), info -> {
             active = 1;
@@ -665,10 +749,11 @@ public final class ServerPanel {
 
     private void overlay() {
         active = 7;
-        page("Overlay  /  " + name, this::details);
+        page("Overlay  /  " + name, aternos ? this::aternosDetails : this::details);
         ServerOverlay.Settings s = ServerOverlay.Settings.read(host);
         s.address = serverAddress;
-        s.server = id;
+        s.server = aternos ? "" : id;
+        if (aternos) s.memory = s.tps = false;
         FrameLayout preview = new FrameLayout(host);
         overlayPreview = preview;
         GradientDrawable scene = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -707,9 +792,9 @@ public final class ServerPanel {
         });
         LinearLayout local = row();
         overlaySwitch(local, host.getString(R.string.hud_state), s.state, value -> { s.state = value; refresh.run(); });
-        overlaySwitch(local, host.getString(R.string.hud_memory), s.memory, value -> { s.memory = value; refresh.run(); });
-        LinearLayout remote = row();
-        overlaySwitch(remote, "TPS", s.tps, value -> { s.tps = value; refresh.run(); });
+        if (!aternos) overlaySwitch(local, host.getString(R.string.hud_memory), s.memory, value -> { s.memory = value; refresh.run(); });
+        LinearLayout remote = aternos ? local : row();
+        if (!aternos) overlaySwitch(remote, "TPS", s.tps, value -> { s.tps = value; refresh.run(); });
         overlaySwitch(remote, "Ping", s.ping, value -> { s.ping = value; refresh.run(); });
         section(host.getString(R.string.hud_position));
         String[] arrows = {"↖", "↑", "↗", "←", "●", "→", "↙", "↓", "↘"};
@@ -747,9 +832,11 @@ public final class ServerPanel {
         overlaySlider(R.string.hud_size, 9, 28, 1, s.size, "sp", value -> { s.size = value; refresh.run(); });
         overlaySlider(R.string.hud_opacity, 0, 100, 5, s.opacity, "%", value -> { s.opacity = value; refresh.run(); });
         overlaySlider(R.string.hud_interval, 3000, 30000, 1000, s.interval, "ms", value -> s.interval = value);
-        TextView diagnostics = text("");
-        action(body, "Cek MojoMonitor", () -> task(() -> new ServerOverlay.Monitor(host).diagnose(id), diagnostics::setText));
-        text(host.getString(R.string.hud_info));
+        if (!aternos) {
+            TextView diagnostics = text("");
+            action(body, "Cek MojoMonitor", () -> task(() -> new ServerOverlay.Monitor(host).diagnose(id), diagnostics::setText));
+            text(host.getString(R.string.hud_info));
+        }
         tone(action(body, host.getString(R.string.global_save), () -> {
             if (s.enabled && !(s.state || s.memory || s.tps || s.ping)) { message(R.string.hud_choose); return; }
             if (!s.save(host)) { message(R.string.hud_error); return; }
@@ -860,7 +947,7 @@ public final class ServerPanel {
     private void network(String ip) {
         LinearLayout actions = row();
         Button address = action(actions, ip + "  ⧉", () -> {
-            host.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Minecraft", ip));
+            ((ClipboardManager) host.getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Minecraft", ip));
             message(R.string.altare_copied);
         });
         address.setContentDescription(host.getString(R.string.altare_copy) + " " + ip);
@@ -872,7 +959,8 @@ public final class ServerPanel {
                 launcher.launchSelected(ip);
             })), ACCENT, CARD);
         }
-        ArrayList<MinecraftStatus> samples = history.computeIfAbsent(ip, k -> new ArrayList<>());
+        if (!history.containsKey(ip)) history.put(ip, new ArrayList<>());
+        ArrayList<MinecraftStatus> samples = history.get(ip);
         LinearLayout graphs = row();
         TextView state = label("Minecraft Java", 15, 0xff452a01);
         state.setTypeface(Typeface.DEFAULT_BOLD);
@@ -901,6 +989,7 @@ public final class ServerPanel {
             params.setMargins(dp(3), dp(3), dp(3), dp(3));
             target.addView(state, params);
         }));
+        TextView description = aternos ? text("") : null;
         int page = generation;
         Runnable sample = () -> {
             if (!dialog.isShowing() || page != generation || online.loading) return;
@@ -915,7 +1004,8 @@ public final class ServerPanel {
                     online.loading = false;
                     if (samples.size() == 24) samples.remove(0);
                     samples.add(value);
-                    state.setText(value == null ? host.getString(R.string.altare_unknown) : "●  Online\n" + value.version);
+                    state.setText(value == null ? host.getString(R.string.altare_unknown) : value.offline ? "Offline" : "●  Online\n" + value.version);
+                    if (description != null) description.setText(value == null ? host.getString(R.string.aternos_address) : value.motd);
                     online.refresh(motion());
                     latency.refresh(motion());
                 });

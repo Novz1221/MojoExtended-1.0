@@ -11,9 +11,10 @@ final class MinecraftStatus {
     final int online, max;
     final long response;
     final double tps;
-    final String version;
+    final String version, motd;
+    final boolean offline;
 
-    private MinecraftStatus(JSONObject data, long millis) {
+    private MinecraftStatus(JSONObject data, long millis, boolean aternos) {
         JSONObject players = data.optJSONObject("players");
         online = players == null ? -1 : players.optInt("online", -1);
         max = players == null ? -1 : players.optInt("max", -1);
@@ -23,6 +24,24 @@ final class MinecraftStatus {
         tps = rate >= 0 && Double.isFinite(rate) ? rate : -1;
         JSONObject info = data.optJSONObject("version");
         version = info == null ? "" : info.optString("name");
+        StringBuilder text = new StringBuilder();
+        if (aternos) appendText(data.opt("description"), text, 0);
+        motd = text.toString().replaceAll("§.", "").trim();
+        // The Aternos proxy can respond on behalf of a stopped server.
+        offline = aternos && (version.equalsIgnoreCase("offline") ||
+                motd.toLowerCase(java.util.Locale.ROOT).contains("this server is offline"));
+    }
+
+    private static void appendText(Object part, StringBuilder out, int depth) {
+        if (depth > 12 || out.length() >= 512) return;
+        if (part instanceof JSONObject obj) {
+            appendText(obj.opt("text"), out, depth + 1);
+            appendText(obj.opt("extra"), out, depth + 1);
+        } else if (part instanceof org.json.JSONArray list) {
+            for (int i = 0; i < list.length() && out.length() < 512; i++) appendText(list.opt(i), out, depth + 1);
+        } else if (part instanceof String str) {
+            out.append(str, 0, Math.min(str.length(), 512 - out.length()));
+        }
     }
 
     static MinecraftStatus fetch(String address) throws Exception {
@@ -57,7 +76,8 @@ final class MinecraftStatus {
             byte[] json = new byte[length];
             in.readFully(json);
             return new MinecraftStatus(new JSONObject(new String(json, StandardCharsets.UTF_8)),
-                    android.os.SystemClock.elapsedRealtime() - sent);
+                    android.os.SystemClock.elapsedRealtime() - sent,
+                    host.endsWith(".aternos.me") || host.endsWith(".aternos.host"));
         }
     }
 

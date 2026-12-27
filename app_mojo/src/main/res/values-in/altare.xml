@@ -1,4 +1,7 @@
 <resources>
+    <string name="aternos_address">Masukkan alamat Java dan port dari menu Connect. Port standar: 25565. Jika gagal, coba DynIP beserta port. DynIP berubah setiap kali server dinyalakan.</string>
+    <string name="aternos_remove">Hapus %1$s dari daftar di perangkat ini?</string>
+    <string name="aternos_panel">Tautan membuka panel resmi di browser. Pastikan server yang dipilih di sana sudah benar sebelum melakukan perubahan.</string>
     <string name="altare_help">Di Altare, buka Team → Settings → API tokens. Batasi token ke server Minecraft kamu. Pilih servers:view, lalu servers:power untuk kontrol dan servers:files untuk file serta log Minecraft.</string>
     <string name="altare_remember">Simpan token terenkripsi di perangkat ini</string>
     <string name="altare_warning">Gunakan hanya mod tepercaya. Mod berjalan dengan izin aplikasi yang sama.</string>
