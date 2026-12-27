@@ -4,14 +4,20 @@ import android.content.Context;
 import android.util.Log;
 import android.widget.Toast;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.IOException;
+import java.net.URL;
+import java.security.GeneralSecurityException;
+import java.security.KeyStore;
+import java.security.cert.CertificateFactory;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLHandshakeException;
+import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.TrustManagerFactory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -27,14 +33,12 @@ import git.artdeell.mojo.Tools;
 
 /**
  * Pustaka shader Vulkan (shaderc dan spvc/SPIRV-Cross) tidak dibundel di APK supaya ukuran aplikasi kecil.
- * File-nya diunduh dari folder {@code shaderc/<abi>/} dan {@code spvc/<abi>/} di repo (lewat GitHub API,
- * jadi nama file tidak perlu ditulis di kode), disimpan di folder data aplikasi, lalu folder itu
+ * File-nya diunduh langsung dari folder {@code shaderc/<abi>/} dan {@code spvc/<abi>/} di repo,
+ * disimpan di folder data aplikasi, lalu folder itu
  * ditambahkan ke LD_LIBRARY_PATH saat game dijalankan.
  */
 public final class VulkanShaderLibs {
-    private static final String[] REPO_FOLDERS = {"shaderc", "spvc"};
-    // Fallback when api.github.com is rate-limited or unreachable (60 req/hour per IP).
-    private static final String[] FALLBACK_FILES = {
+    private static final String[] LIBRARIES = {
             "shaderc/libshaderc.so",
             "spvc/libspirv-cross-c-shared.so"
     };
@@ -67,7 +71,7 @@ public final class VulkanShaderLibs {
     }
 
     /** Unduh semua pustaka. Dipanggil dari thread background. */
-    public static synchronized void download(Tools.DownloaderFeedback feedback) throws IOException {
+    public static synchronized void download(Context app, Tools.DownloaderFeedback feedback) throws IOException {
         if (isDownloaded()) return; // sudah diunduh oleh pemanggil lain
         String abi = abiFolder();
         if (abi == null) throw new IOException("Arsitektur perangkat tidak didukung");
@@ -76,7 +80,7 @@ public final class VulkanShaderLibs {
         List<String[]> items = new ArrayList<>(); // {nama, url}
         String rawBase = "https://raw.githubusercontent.com/" + BuildConfig.REPO_SLUG
                 + "/" + BuildConfig.REPO_BRANCH + "/";
-        for (String entry : FALLBACK_FILES) {
+        for (String entry : LIBRARIES) {
             String path = entry.replace("/", "/" + abi + "/");
             items.add(new String[]{new File(entry).getName(), rawBase + path});
         }
@@ -90,7 +94,7 @@ public final class VulkanShaderLibs {
             for (int i = 0; i < items.size(); i++) {
                 final int index = i;
                 File out = new File(tmpDir, items.get(i)[0]);
-                DownloadUtils.downloadFileMonitored(items.get(i)[1], out, new byte[65535],
+                downloadLibrary(app, new URL(items.get(i)[1]), out,
                         (curr, max) -> feedback.updateProgress(index * 100 + (max > 0 ? (int) (100L * curr / max) : 0), items.size() * 100));
                 if (!isValid(out)) throw new IOException("File " + out.getName() + " yang diunduh tidak valid");
             }
@@ -99,6 +103,59 @@ public final class VulkanShaderLibs {
             if (!tmpDir.renameTo(dir)) throw new IOException("Tidak bisa menyimpan pustaka");
         } finally {
             deleteRecursive(tmpDir);
+        }
+    }
+
+    private static void downloadLibrary(Context app, URL url, File out, Tools.DownloaderFeedback progress) throws IOException {
+        if (!"https".equals(url.getProtocol()) || !"raw.githubusercontent.com".equals(url.getHost())) {
+            throw new IOException("Alamat pustaka tidak valid");
+        }
+        try {
+            transfer(url, out, progress, null);
+        } catch (SSLHandshakeException failed) {
+            // Older Android trust stores may lack ISRG Root X1. Keep hostname verification enabled.
+            transfer(url, out, progress, legacyTrust(app));
+        }
+    }
+
+    // Source: https://letsencrypt.org/certs/isrgrootx1.pem
+    private static SSLSocketFactory legacyTrust(Context app) throws IOException {
+        try (InputStream pem = app.getAssets().open("isrgrootx1.pem")) {
+            KeyStore roots = KeyStore.getInstance(KeyStore.getDefaultType());
+            roots.load(null, null);
+            roots.setCertificateEntry("isrg-x1", CertificateFactory.getInstance("X.509").generateCertificate(pem));
+            TrustManagerFactory trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+            trust.init(roots);
+            SSLContext tls = SSLContext.getInstance("TLS");
+            tls.init(null, trust.getTrustManagers(), null);
+            return tls.getSocketFactory();
+        } catch (GeneralSecurityException e) {
+            throw new IOException("Gagal menyiapkan sertifikat untuk unduhan shader", e);
+        }
+    }
+
+    private static void transfer(URL url, File out, Tools.DownloaderFeedback progress, SSLSocketFactory tls) throws IOException {
+        HttpsURLConnection conn = (HttpsURLConnection) url.openConnection();
+        try {
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(30000);
+            if (tls != null) conn.setSSLSocketFactory(tls);
+            int status = conn.getResponseCode();
+            if (status != 200) throw new IOException("GitHub HTTP " + status);
+            int length = conn.getContentLength();
+            try (InputStream in = conn.getInputStream(); FileOutputStream dest = new FileOutputStream(out)) {
+                byte[] buffer = new byte[65536];
+                int total = 0;
+                for (int n; (n = in.read(buffer)) != -1;) {
+                    dest.write(buffer, 0, n);
+                    total += n;
+                    progress.updateProgress(total, length);
+                }
+                if (length >= 0 && total != length) throw new IOException("Unduhan shader tidak lengkap");
+            }
+        } finally {
+            conn.disconnect();
         }
     }
 
@@ -120,7 +177,7 @@ public final class VulkanShaderLibs {
         MojoApplication.sExecutorService.execute(() -> {
             try {
                 int[] last = {-1};
-                download((curr, max) -> {
+                download(app, (curr, max) -> {
                     int percent = max > 0 ? (int) (100L * curr / max) : 0;
                     if (percent == last[0]) return;
                     last[0] = percent;

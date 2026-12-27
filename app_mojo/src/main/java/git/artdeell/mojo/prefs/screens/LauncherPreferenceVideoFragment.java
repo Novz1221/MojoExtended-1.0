@@ -124,8 +124,10 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
             git.artdeell.mojo.utils.VulkanShaderLibs.setOptOut(!Boolean.TRUE.equals(newValue));
             if (Boolean.TRUE.equals(newValue)) {
                 if (git.artdeell.mojo.utils.VulkanShaderLibs.isDownloaded()) return true;
+                android.content.Context app = pref.getContext().getApplicationContext();
                 runDownload(R.string.vkshaderlibs_download_title, R.string.vkshaderlibs_download_message,
-                        git.artdeell.mojo.utils.VulkanShaderLibs::download, () -> vkLibs.setChecked(true));
+                        progress -> git.artdeell.mojo.utils.VulkanShaderLibs.download(app, progress),
+                        () -> vkLibs.setChecked(true));
                 return false;
             }
             git.artdeell.mojo.utils.VulkanShaderLibs.delete(); // matikan = hapus file untuk membebaskan ruang
