@@ -6,9 +6,10 @@ import android.content.res.ColorStateList;
 import android.graphics.drawable.*;
 import android.text.*;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.Window;
+import android.view.animation.PathInterpolator;
 import java.util.*;
-import git.artdeell.mojo.utils.Fluid;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.graphics.Typeface;
@@ -38,6 +39,7 @@ public final class ServerPanel {
     private final TextView heading;
     private final Button previous;
     private final ProgressBar progress;
+    // Material 3 Expressive palette adapted from the reference artwork.
     private static final int BACKGROUND = 0xff160e19, CARD = 0xff34143f, ACCENT = 0xffd498ff,
             TEXT = 0xffffebff, SUB = 0xffd7bedb, BLUE = 0xffedbfff, RED = 0xff51051c,
             CORAL = 0xffff9fa6, RAIL = 0xff290d32, SELECTED = 0xff632979;
@@ -61,6 +63,7 @@ public final class ServerPanel {
     private String pluginQuery = "", pluginVersion = "";
     private Runnable back;
     private boolean busy;
+    private int originalOrientation;
 
     public ServerPanel(Activity activity) {
         host = activity;
@@ -77,7 +80,7 @@ public final class ServerPanel {
         tabs.setBackground(surface(CARD, 32));
         tabs.setClipToOutline(true);
         main = column();
-        root.addView(sidebar, dp(154), -1);
+        root.addView(sidebar, 0, -1);
         root.addView(main, new LinearLayout.LayoutParams(0, -1, 1));
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(dialog.getWindow(), false);
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
@@ -113,46 +116,15 @@ public final class ServerPanel {
         status = label("", 14, BLUE);
         main.addView(status);
         scroll = new ScrollView(host);
-        workspace = new LinearLayout(host) {
-            @Override protected void onMeasure(int width, int height) {
-                int w = MeasureSpec.getSize(width), h = MeasureSpec.getSize(height);
-                boolean split = overlayPreview != null && w >= dp(550) && w > h;
-                setOrientation(split ? HORIZONTAL : VERTICAL);
-                LinearLayout.LayoutParams content = (LinearLayout.LayoutParams) scroll.getLayoutParams();
-                content.width = split ? 0 : -1;
-                content.height = split ? -1 : 0;
-                if (overlayPreview != null) {
-                    LinearLayout.LayoutParams pane = (LinearLayout.LayoutParams) overlayPreview.getLayoutParams();
-                    pane.width = split ? Math.min(dp(360), w * 38 / 100) : -1;
-                    pane.height = split ? -1 : Math.min(dp(196), h * 29 / 100);
-                    pane.setMarginEnd(split ? dp(12) : 0);
-                    pane.bottomMargin = split ? 0 : dp(6);
-                }
-                super.onMeasure(width, height);
-            }
-        };
+        scroll.setFillViewport(true);
+        workspace = column();
         main.addView(workspace, new LinearLayout.LayoutParams(-1, 0, 1));
         body = column();
         scroll.addView(body);
         body.setPadding(0, dp(4), 0, dp(12));
         workspace.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         main.addView(tabs, -1, -2);
-        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(() -> {
-            if (!dialog.isShowing()) return;
-            int available = v.getWidth() - v.getPaddingLeft() - v.getPaddingRight();
-            boolean landscape = available >= dp(520) && v.getWidth() > v.getHeight();
-            int rail = Math.max(dp(144), Math.min(dp(208), available / 5));
-            if (sidebar.getLayoutParams().width != rail) {
-                sidebar.getLayoutParams().width = rail;
-                sidebar.requestLayout();
-            }
-            int gutter = Math.max(dp(12), (available - (landscape ? rail : 0) - dp(960)) / 2);
-            main.setPadding(gutter, dp(4), gutter, dp(6));
-            if (landscape != wide || navigation.getParent() == null) {
-                wide = landscape;
-                rebuildNavigation();
-            }
-        }));
+        root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(this::syncLayout));
         dialog.setContentView(root);
         dialog.setOnKeyListener((d, key, event) -> {
             if (key != android.view.KeyEvent.KEYCODE_BACK || back == null) return false;
@@ -169,12 +141,10 @@ public final class ServerPanel {
         });
     }
 
-    private int originalOrientation;
-
     public void show() {
         originalOrientation = host.getRequestedOrientation();
-        if (host instanceof git.artdeell.mojo.game.GameActivity)
-            host.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER);
+        // Let the system rotate this panel freely, even when opened from landscape-locked gameplay.
+        host.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         dialog.show();
         dialog.getWindow().setLayout(-1, -1);
         dialog.getWindow().setStatusBarColor(BACKGROUND);
@@ -185,8 +155,72 @@ public final class ServerPanel {
         controller.setAppearanceLightNavigationBars(false);
         dialog.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        syncLayout();
+        View decor = dialog.getWindow().getDecorView();
+        dialog.getWindow().getDecorView().setAlpha(0f);
+        dialog.getWindow().getDecorView().setScaleX(.96f);
+        dialog.getWindow().getDecorView().setScaleY(.96f);
+        dialog.getWindow().getDecorView().animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320)
+                .setInterpolator(new PathInterpolator(.22f, 1.24f, .36f, 1f)).start();
         login();
         task(store::load, token -> { if (token != null) connect(token, false); });
+    }
+
+    /** Respond to rotation without recreating the dialog or losing form state. */
+    public void onConfigurationChanged() {
+        if (dialog.isShowing()) syncLayout();
+    }
+
+    private void syncLayout() {
+        if (!dialog.isShowing()) return;
+        View decor = dialog.getWindow().getDecorView();
+        int w = decor.getWidth(), h = decor.getHeight();
+        if (w <= 0 || h <= 0) return;
+        View root = dialog.findViewById(android.R.id.content);
+        int insets = root == null ? 0 : root.getPaddingLeft() + root.getPaddingRight();
+        int available = w - insets;
+        boolean landscape = available >= dp(520) && w > h;
+        int rail = landscape ? Math.max(dp(152), Math.min(dp(208), available / 5)) : 0;
+        LinearLayout.LayoutParams railParams = (LinearLayout.LayoutParams) sidebar.getLayoutParams();
+        if (railParams.width != rail) {
+            railParams.width = rail;
+            sidebar.requestLayout();
+        }
+        int gutter = Math.max(dp(12), (available - rail - dp(960)) / 2);
+        main.setPadding(gutter, dp(4), gutter, dp(4));
+        layoutWorkspace(available, h);
+        if (landscape != wide || navigation.getParent() == null) {
+            wide = landscape;
+            rebuildNavigation();
+        }
+    }
+
+    private void layoutWorkspace(int width, int height) {
+        LinearLayout.LayoutParams content = (LinearLayout.LayoutParams) scroll.getLayoutParams();
+        if (wide && overlayPreview != null) {
+            workspace.setOrientation(LinearLayout.HORIZONTAL);
+            content.width = 0;
+            content.height = -1;
+            content.weight = 1;
+            LinearLayout.LayoutParams pane = (LinearLayout.LayoutParams) overlayPreview.getLayoutParams();
+            pane.width = Math.max(dp(220), Math.min(dp(360), width * 38 / 100));
+            pane.height = -1;
+            pane.setMarginEnd(dp(12));
+            pane.bottomMargin = 0;
+        } else {
+            workspace.setOrientation(LinearLayout.VERTICAL);
+            content.width = -1;
+            content.height = 0;
+            content.weight = 1;
+            if (overlayPreview != null) {
+                LinearLayout.LayoutParams pane = (LinearLayout.LayoutParams) overlayPreview.getLayoutParams();
+                pane.width = -1;
+                pane.height = Math.max(dp(128), Math.min(dp(196), height * 28 / 100));
+                pane.setMarginEnd(0);
+                pane.bottomMargin = dp(6);
+            }
+        }
+        workspace.requestLayout();
     }
 
     private LinearLayout column() {
@@ -232,7 +266,6 @@ public final class ServerPanel {
 
     private void nav(int index, String title, int icon, Runnable click, boolean enabled) {
         boolean current = index == active;
-        int color = current ? CARD : TEXT;
         if (!wide && !current) {
             ImageButton shortcut = new ImageButton(host);
             shortcut.setImageResource(icon);
@@ -245,6 +278,7 @@ public final class ServerPanel {
             navigation.addView(shortcut, dp(48), dp(48));
             return;
         }
+        int color = current ? CARD : TEXT;
         Button item = tone(button(title, click), current ? ACCENT : 0x00000000, color);
         item.setContentDescription(title);
         if (Build.VERSION.SDK_INT >= 26) item.setTooltipText(title);
@@ -280,14 +314,18 @@ public final class ServerPanel {
         back = parent;
         previous.setVisibility(parent == null ? View.GONE : View.VISIBLE);
         rebuildNavigation();
+        layoutWorkspace(workspace.getWidth(), workspace.getHeight());
         body.post(() -> {
             if (generation != current || !motion()) return;
             for (int i = 0; i < Math.min(9, body.getChildCount()); i++) {
                 View child = body.getChildAt(i);
                 child.setAlpha(0f);
-                child.setTranslationY(dp(12));
-                child.animate().alpha(1).translationY(0).setDuration(235).setStartDelay(i * 18L)
-                        .setInterpolator(new android.view.animation.PathInterpolator(.2f, 0, 0, 1)).start();
+                child.setTranslationY(dp(14));
+                child.setScaleX(.97f);
+                child.setScaleY(.97f);
+                child.animate().alpha(1f).translationY(0).scaleX(1f).scaleY(1f).setDuration(420)
+                        .setStartDelay(i * 24L)
+                        .setInterpolator(new PathInterpolator(.22f, 1.16f, .36f, 1f)).start();
             }
         });
     }
@@ -367,13 +405,26 @@ public final class ServerPanel {
         button.setMinWidth(0);
         button.setMinimumWidth(0);
         button.setMinHeight(dp(48));
-        button.setPadding(dp(9), dp(8), dp(9), dp(8));
+        button.setPadding(dp(10), dp(8), dp(10), dp(8));
         button.setTextSize(14);
         tone(button, CARD, TEXT);
-        if (motion()) Fluid.pressButtons(button);
         button.setSingleLine(false);
         button.setAllCaps(false);
         button.setText(label);
+        // Springy touch feedback without the global bounce helper conflicting with page motion.
+        button.setOnTouchListener((view, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                view.animate().cancel();
+                view.animate().scaleX(.95f).scaleY(.95f).setDuration(100)
+                        .setInterpolator(new PathInterpolator(.2f, 0, .2f, 1f)).start();
+            } else if (event.getActionMasked() == MotionEvent.ACTION_UP
+                    || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                view.animate().cancel();
+                view.animate().scaleX(1f).scaleY(1f).setDuration(360)
+                        .setInterpolator(new PathInterpolator(.22f, 1.28f, .36f, 1f)).start();
+            }
+            return false;
+        });
         button.setOnClickListener(v -> { if (!busy) click.run(); });
         return button;
     }
@@ -429,9 +480,7 @@ public final class ServerPanel {
 
     private void confirm(String question, Runnable yes) {
         new AlertDialog.Builder(host).setMessage(question).setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(android.R.string.ok, (d, which) -> {
-                    if (dialog.isShowing() && !busy) yes.run();
-                }).show();
+                .setPositiveButton(android.R.string.ok, (d, which) -> yes.run()).show();
     }
 
     private <T> void task(Callable<T> call, Consumer<T> success) {
@@ -565,22 +614,14 @@ public final class ServerPanel {
                 favorites.edit().putBoolean(key, !pinned).apply();
                 list();
             });
-            star.setContentDescription(host.getString(R.string.srv_fav) + " " + label);
-            star.setTextSize(22);
             line.addView(tone(star, BACKGROUND, pinned ? 0xffffdb86 : SUB), dp(48), dp(52));
         }
         filter(query, value -> {
             for (int i = 0; i < cards.getChildCount(); i++) {
-                View card = cards.getChildAt(i);
-                card.setVisibility(card.getTag().toString().contains(value) ? View.VISIBLE : View.GONE);
+                View child = cards.getChildAt(i);
+                child.setVisibility(child.getTag() != null && child.getTag().toString().contains(value) ? View.VISIBLE : View.GONE);
             }
         });
-        LinearLayout controls = row();
-        action(controls, host.getString(R.string.altare_refresh), () -> task(api::connect, result -> {
-            servers = result;
-            list();
-        }));
-        forgetButton(controls);
     }
 
     private void details() {
@@ -627,6 +668,7 @@ public final class ServerPanel {
         preview.setBackground(scene);
         preview.setClipToOutline(true);
         workspace.addView(preview, 0, new LinearLayout.LayoutParams(-1, dp(160)));
+        layoutWorkspace(workspace.getWidth(), workspace.getHeight());
         ImageView bloom = new ImageView(host);
         bloom.setImageResource(R.drawable.ic_altare_bloom);
         bloom.setImageTintList(ColorStateList.valueOf(0x77ffe1ff));
@@ -660,7 +702,6 @@ public final class ServerPanel {
         LinearLayout remote = row();
         overlaySwitch(remote, "TPS", s.tps, value -> { s.tps = value; refresh.run(); });
         overlaySwitch(remote, "Ping", s.ping, value -> { s.ping = value; refresh.run(); });
-        overlaySlider(R.string.hud_opacity, 0, 100, 5, s.opacity, "%", value -> { s.opacity = value; refresh.run(); });
         section(host.getString(R.string.hud_position));
         String[] arrows = {"↖", "↑", "↗", "←", "●", "→", "↙", "↓", "↘"};
         String[] positions = host.getResources().getStringArray(R.array.hud_positions);
@@ -695,6 +736,7 @@ public final class ServerPanel {
         down.setOnClickListener(v -> { s.vertical = true; orient.run(); });
         orient.run();
         overlaySlider(R.string.hud_size, 9, 28, 1, s.size, "sp", value -> { s.size = value; refresh.run(); });
+        overlaySlider(R.string.hud_opacity, 0, 100, 5, s.opacity, "%", value -> { s.opacity = value; refresh.run(); });
         overlaySlider(R.string.hud_interval, 3000, 30000, 1000, s.interval, "ms", value -> s.interval = value);
         text(host.getString(R.string.hud_info));
         tone(action(body, host.getString(R.string.global_save), () -> {
@@ -721,6 +763,11 @@ public final class ServerPanel {
         toggle.setChecked(checked);
         toggle.setOnCheckedChangeListener((view, value) -> {
             view.setBackground(surface(value ? SELECTED : CARD, 22));
+            view.animate().cancel();
+            view.animate().scaleX(.96f).scaleY(.96f).setDuration(90)
+                    .setInterpolator(new PathInterpolator(.2f, 0, .2f, 1f))
+                    .withEndAction(() -> view.animate().scaleX(1f).scaleY(1f).setDuration(300)
+                            .setInterpolator(new PathInterpolator(.22f, 1.28f, .36f, 1f)).start()).start();
             change.accept(value);
         });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
@@ -862,109 +909,108 @@ public final class ServerPanel {
                 });
             });
         };
-        LinearLayout sampling = row();
-        action(sampling, host.getString(R.string.altare_players), sample);
-        CheckBox auto = new CheckBox(host);
-        auto.setTextColor(SUB);
-        auto.setText("Auto · 15 s");
-        auto.setContentDescription(host.getString(R.string.srv_sample));
-        auto.setButtonTintList(ColorStateList.valueOf(ACCENT));
-        sampling.addView(auto, new LinearLayout.LayoutParams(0, dp(48), 1));
-        auto.setOnCheckedChangeListener((v, enabled) -> {
-            cancelRefresh();
-            if (!enabled) return;
-            repeat = new Runnable() {
-                public void run() {
-                    if (repeat != this || generation != page || !dialog.isShowing()) return;
-                    if (body.hasWindowFocus() && !busy) sample.run();
-                    body.postDelayed(this, 15000);
-                }
-            };
-            body.postDelayed(repeat, 15000);
-        });
-        sample.run();
-    }
-
-    private void records(boolean backups) {
-        task(() -> api.get(id, backups ? "/backups" : "/activity").getJSONArray("items"), items -> {
-            active = backups ? 5 : 6;
-            page(host.getString(backups ? R.string.srv_backup : R.string.srv_activity), this::details);
-            section(name);
-            if (backups) action(body, host.getString(R.string.srv_create_backup), () ->
-                    confirm(host.getString(R.string.altare_confirm, host.getString(R.string.srv_create_backup), name), () ->
-                            task(() -> api.post(id, "/backups", new JSONObject().put("name", "Mojo " + System.currentTimeMillis())), result -> records(true))));
-            action(body, host.getString(R.string.altare_refresh), () -> records(backups));
-            if (items.length() == 0) text(host.getString(R.string.srv_empty));
-            for (int i = 0; i < Math.min(100, items.length()); i++) {
-                JSONObject item = items.optJSONObject(i);
-                if (item == null) continue;
-                String value = backups ? item.optString("name") + " • " + item.optString("status") + "\n"
-                        + android.text.format.Formatter.formatFileSize(host, item.optLong("sizeBytes")) + "   " + item.optString("createdAt")
-                        : item.optString("action") + " • " + item.optString("actorUsername") + "\n" + item.optString("occurredAt");
-                text(value).setBackground(surface(CARD, 14));
-                body.addView(new View(host), -1, dp(5));
+        Runnable repeatSample = new Runnable() {
+            public void run() {
+                sample.run();
+                if (dialog.isShowing() && page == generation) body.postDelayed(this, 15000);
             }
-        });
+        };
+        repeat = repeatSample;
+        body.post(repeatSample);
     }
 
     private String read(String path) throws Exception {
         return api.get(id, "/files/contents?path=" + Uri.encode(path)).getString("content");
     }
 
-    private void logs() {
-        task(() -> read("/logs/latest.log"), log -> {
-            active = 4;
-            page(name + " • latest.log", this::details);
-            section(host.getString(R.string.srv_log_tail));
-            EditText search = field(host.getString(R.string.srv_search));
-            LinearLayout controls = row();
-            for (String tag : new String[]{"WARN", "ERROR"}) action(controls, tag, () -> search.setText(tag));
-            action(controls, host.getString(R.string.altare_refresh), this::logs);
-            String tail = log.substring(Math.max(0, log.length() - 24000));
-            TextView output = text(tail);
-            output.setTypeface(Typeface.MONOSPACE);
-            output.setTextSize(12);
-            output.setTextIsSelectable(true);
-            action(body, host.getString(R.string.altare_refresh), this::logs);
-            output.setBackground(surface(0xff090e16, 14));
-            output.setTextColor(0xffd6e4fa);
-            filter(search, value -> {
-                StringBuilder found = new StringBuilder();
-                for (String line : tail.split("\n")) if (line.toLowerCase(Locale.ROOT).contains(value)) found.append(line).append('\n');
-                output.setText(found.length() == 0 ? host.getString(R.string.srv_empty) : found.toString());
-            });
-        });
+    private JSONObject directory(String path) throws Exception {
+        return api.get(id, "/files/directory?path=" + Uri.encode(path));
     }
 
-    private JSONArray directory(String path) throws Exception {
-        return api.get(id, "/files?path=" + Uri.encode(path)).getJSONArray("items");
-    }
+    private String child(String folder, String leaf) { return folder.equals("/") ? "/" + leaf : folder + "/" + leaf; }
 
-    private static String child(String folder, String leaf) { return (folder.equals("/") ? "/" : folder + "/") + leaf; }
-
-    private static boolean validLeaf(String value) {
-        return !value.isEmpty() && !value.equals(".") && !value.equals("..") && !value.matches("(?s).*[\\p{Cntrl}/\\\\].*");
+    private boolean validLeaf(String name) {
+        return name.matches("[a-zA-Z0-9._ -]{1,128}") && !name.equals(".") && !name.equals("..");
     }
 
     private void requireNew(String path) throws Exception {
-        int split = path.lastIndexOf('/');
-        JSONArray items = directory(path.substring(0, Math.max(1, split)));
-        String leaf = path.substring(split + 1);
-        for (int i = 0; i < items.length(); i++) {
-            if (leaf.equalsIgnoreCase(items.getJSONObject(i).getString("name"))) throw new AltareApi.Failure(412);
-        }
+        if (directory(path.substring(0, path.lastIndexOf('/') + 1)).getJSONArray("items")
+                .toString().contains("\"" + path.substring(path.lastIndexOf('/') + 1) + "\"")) throw new AltareApi.Failure(412);
     }
 
-    private void files(String path) {
-        task(() -> directory(path), items -> {
-            String parent = path.substring(0, Math.max(1, path.lastIndexOf('/')));
-            active = 2;
-            page(name + " • " + path, path.equals("/") ? this::details : () -> files(parent));
-            LinearLayout controls = row();
-            action(controls, host.getString(R.string.srv_new_file), () -> change(path, null, false));
-            action(controls, host.getString(R.string.srv_new_folder), () -> change(path, null, true));
-            action(controls, host.getString(R.string.altare_refresh), () -> files(path));
-            browser(path, items, false);
+    private void files(String folder) {
+        active = 2;
+        page(folder, this::details);
+        section(name + "   /   " + folder);
+        text(host.getString(R.string.altare_access));
+        action(body, host.getString(R.string.altare_refresh), () -> files(folder));
+        task(() -> directory(folder), items -> browser(folder, items, false));
+    }
+
+    private void logs() {
+        active = 4;
+        page(host.getString(R.string.altare_log), this::details);
+        section(name + "   /   latest.log");
+        text(host.getString(R.string.srv_log_tail));
+        TextView output = label(host.getString(R.string.altare_load), 13, 0xffd6e4fa);
+        output.setTypeface(Typeface.MONOSPACE);
+        output.setTextIsSelectable(true);
+        output.setBackground(surface(0xff090e16, 14));
+        output.setPadding(dp(12), dp(12), dp(12), dp(12));
+        body.addView(output);
+        Runnable refresh = new Runnable() {
+            public void run() {
+                task(() -> read("/logs/latest.log"), value -> {
+                    String tail = value.length() > 24000 ? value.substring(value.length() - 24000) : value;
+                    output.setText(tail.isEmpty() ? host.getString(R.string.srv_empty) : tail);
+                    scroll.fullScroll(View.FOCUS_DOWN);
+                });
+            }
+        };
+        action(body, host.getString(R.string.altare_refresh), refresh);
+        CheckBox auto = new CheckBox(host);
+        auto.setText(R.string.altare_auto);
+        auto.setTextColor(SUB);
+        auto.setButtonTintList(ColorStateList.valueOf(ACCENT));
+        body.addView(auto);
+        repeat = new Runnable() {
+            public void run() {
+                if (auto.isChecked()) refresh.run();
+                if (dialog.isShowing() && active == 4) body.postDelayed(this, 5000);
+            }
+        };
+        body.post(repeat);
+        refresh.run();
+    }
+
+    private void records(boolean backups) {
+        active = backups ? 5 : 6;
+        page(backups ? host.getString(R.string.srv_backup) : host.getString(R.string.srv_activity), this::details);
+        section(name + "   /   " + (backups ? "Backups" : "Activity"));
+        if (backups) {
+            action(body, host.getString(R.string.srv_create_backup), () -> task(
+                    () -> api.post(id, "/backups", new JSONObject()), ignored -> records(true)));
+        }
+        action(body, host.getString(R.string.altare_refresh), () -> records(backups));
+        task(() -> api.get(id, backups ? "/backups" : "/activity"), result -> {
+            JSONArray items = result.optJSONArray("items");
+            if (items == null || items.length() == 0) { text(host.getString(R.string.srv_empty)); return; }
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.optJSONObject(i);
+                if (item == null) continue;
+                String label = item.optString("name", item.optString("action", "—"));
+                if (!backups) label += "   ·   " + item.optString("actorUsername", item.optString("apiTokenName", ""));
+                String time = item.optString("createdAt", item.optString("occurredAt", ""));
+                if (time.length() >= 10) label += "\n" + time.substring(0, 10);
+                TextView row = text(label);
+                row.setBackground(surface(CARD, 14));
+                row.setPadding(dp(12), dp(10), dp(12), dp(10));
+                if (!backups) {
+                    String uuid = item.optString("uuid", "");
+                    if (!uuid.isEmpty()) action(body, "Restore  " + label, () -> confirm("Restore backup " + uuid + "?", () ->
+                            task(() -> api.post(id, "/backups/" + Uri.encode(uuid) + "/restore", null), ignored -> message(R.string.altare_queued))));
+                }
+            }
         });
     }
 
@@ -1271,30 +1317,19 @@ public final class ServerPanel {
     private void edit(String folder, String path) {
         task(() -> read(path), original -> {
             if (original.length() > 131072 || original.contains("\u0000") || original.contains("\uFFFD")) {
-                message(R.string.altare_text);
-                return;
+                message(R.string.altare_text); return;
             }
             page(path, () -> files(folder));
-            EditText editor = field("…");
-            editor.setSingleLine(false);
-            editor.setMinLines(4);
-            editor.setTypeface(Typeface.MONOSPACE);
-            editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-            editor.setSaveEnabled(false);
-            editor.setText(original);
-            action(body, host.getString(R.string.global_save), () -> {
-                String value = editor.getText().toString();
-                if (value.equals(original)) return;
-                confirm(host.getString(R.string.altare_overwrite, path, name), () -> task(() -> {
-                    if (!read(path).equals(original)) return false;
-                    api.post(id, "/files/write", new JSONObject().put("path", path).put("content", value));
-                    return true;
-                }, saved -> {
-                    if (!saved) { message(R.string.altare_changed); return; }
-                    Toast.makeText(host, R.string.altare_saved, Toast.LENGTH_SHORT).show();
-                    files(folder);
-                }));
-            });
+            EditText input = field(path);
+            input.setSingleLine(false);
+            input.setMinLines(8);
+            input.setText(original);
+            input.setGravity(Gravity.TOP);
+            tone(action(body, host.getString(R.string.global_save), () -> {
+                String value = input.getText().toString();
+                task(() -> api.post(id, "/files/write", new JSONObject().put("path", path).put("content", value)),
+                        ignored -> { Toast.makeText(host, R.string.altare_saved, Toast.LENGTH_SHORT).show(); files(folder); });
+            }), ACCENT, CARD);
         });
     }
 }

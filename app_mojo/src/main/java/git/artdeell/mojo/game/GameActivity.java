@@ -90,6 +90,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     public static TouchCharInput touchCharInput;
     private GameView launcherGLView;
     private git.artdeell.mojo.altare.ServerOverlay serverOverlay;
+    private git.artdeell.mojo.altare.ServerPanel serverPanel;
 
     public void reloadServerOverlay() {
         if (serverOverlay != null && !isFinishing()) serverOverlay.reload();
@@ -269,7 +270,8 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                      case 3: openQuickSettings(); break;
                      case 4: openCustomControls(); break;
                      case 5: recorder.show(mControlLayout, launcherGLView.mSurface); break;
-                     case 6: new git.artdeell.mojo.altare.ServerPanel(this).show(); break;
+                     case 6: serverPanel = new git.artdeell.mojo.altare.ServerPanel(this);
+                             serverPanel.show(); break;
                 }
                 drawerLayout.closeDrawers();
             };
@@ -447,12 +449,13 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        if (serverPanel != null) serverPanel.onConfigurationChanged();
 
         if(mGyroControl != null) mGyroControl.updateOrientation();
         // Layout resize is practically guaranteed on a configuration change, and `onConfigurationChanged`
         // does not implicitly start a layout. So, request a layout and expect the screen dimensions to be valid after the]
         // post.
-        if(mControlLayout == null) return;
+        if(mControlLayout == null || serverPanel != null) return;
         mControlLayout.requestLayout();
         mControlLayout.post(()->{
             // Child of mControlLayout, so refreshing size here is correct
