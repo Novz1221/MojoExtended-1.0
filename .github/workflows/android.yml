@@ -119,8 +119,7 @@ jobs:
           done
       - name: Create out directory
         run: mkdir out
-      # Hanya build no-runtime release. Varian debug/full/nightly/AAB sengaja dilewati
-      # supaya waktu build dan storage GitHub tidak terpakai untuk 4 APK sekaligus.
+      # Keep the normal APK small; legacy runtime assets go only into the full flavor.
       - name: Build Release .apk (No runtime)
         run: |
           gradle :app_mojo:assembleNoruntimeFastRelease
@@ -142,6 +141,37 @@ jobs:
         with:
           name: app-release-noruntime
           path: out/app-release-noruntime-*.apk
+
+      - name: Prepare verified Java 8 and LWJGL 2 assets for legacy devices
+        run: |
+          dir=app_mojo/src/full/assets/legacy
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 --proto '=https' -o "$RUNNER_TEMP/jre8.zip" https://github.com/MojoLauncher/android-openjdk-build-multiarch/releases/download/rolling/jre8-pojav.zip
+          echo "a97cf40dc2eb1e642c3b5188260d7c42908a8f603556cc52492bf29d03eab6b3  $RUNNER_TEMP/jre8.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/jre8.zip" version universal.tar.xz bin-arm.tar.xz bin-arm64.tar.xz -d "$dir"
+          for file in lwjgl.jar lwjgl_util.jar lwjgl-native-arm64-v8a.jar lwjgl-native-armeabi-v7a.jar; do
+            url="https://github.com/MojoLauncher/lwjgl2-glfw/releases/download/vv8m/$file"
+            hash=$(jq -er --arg url "$url" '.. | objects | select(.url == $url) | .sha1' app_mojo/src/main/assets/substitutions.json)
+            curl -fsSL --retry 3 --proto '=https' -o "$dir/$file" "$url"
+            echo "$hash  $dir/$file" | sha1sum -c -
+          done
+
+      - name: Build and check legacy ARM APKs
+        run: |
+          gradle :app_mojo:assembleFullFastRelease
+          for abi in armeabi-v7a arm64-v8a; do
+            apk="app_mojo/build/outputs/apk/full/fastRelease/app_mojo-full-$abi-fastRelease.apk"
+            for file in app_mojo/src/full/assets/legacy/*; do
+              unzip -p "$apk" "assets/legacy/${file##*/}" | cmp - "$file"
+            done
+            mv "$apk" "out/Mojo-Java8-$abi.apk"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mojo-Java8-LWJGL2
+          path: out/Mojo-Java8-*.apk
+          if-no-files-found: error
 
       - name: Create Mojo Extended 1.0.1 Release
         if: github.event_name == 'workflow_dispatch' && inputs.publish

@@ -147,6 +147,25 @@ public class Downloader {
         mDownloadService.submit(new DownloadFileTask(taskMetadata, this));
     }
 
+    private static volatile android.content.res.AssetManager bundledAssets;
+
+    public static void initAssets(android.content.res.AssetManager assets) {
+        bundledAssets = assets;
+        GitHubTls.init(assets);
+    }
+
+    static InputStream bundledLibrary(URL url) throws IOException {
+        String base = "https://github.com/MojoLauncher/lwjgl2-glfw/releases/download/vv8m/";
+        if (bundledAssets == null || !url.toString().startsWith(base)) return null;
+        String file = url.toString().substring(base.length());
+        if (!file.matches("lwjgl(_util|-native-(arm64-v8a|armeabi-v7a))?\\.jar")) return null;
+        try {
+            return bundledAssets.open("legacy/" + file);
+        } catch (java.io.FileNotFoundException missing) {
+            return null; // Small APK: use the usual verified network download.
+        }
+    }
+
     protected void submitFileForRecheck(TaskMetadata taskMetadata) {
         mVerifyService.submit(new CheckFileOnDiskTask(taskMetadata, this, true));
     }

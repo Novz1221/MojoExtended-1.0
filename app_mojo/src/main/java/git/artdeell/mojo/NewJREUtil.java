@@ -51,7 +51,17 @@ public class NewJREUtil {
         return null;
     }
 
-    private static void installJre8FromRelease() throws RuntimeSelectionException {
+    private static void installJre8(AssetManager assets) throws RuntimeSelectionException, IOException {
+        if (Arrays.asList(assets.list("legacy")).contains("universal.tar.xz")) {
+            try (InputStream version = assets.open("legacy/version");
+                 InputStream common = assets.open("legacy/universal.tar.xz");
+                 InputStream nativeBin = assets.open("legacy/bin-" + archAsString(Tools.DEVICE_ARCHITECTURE) + ".tar.xz")) {
+                MultiRTUtils.installRuntimeNamedBinpack(common, nativeBin, JRE8_NAME, Tools.read(version).trim());
+            }
+            MultiRTUtils.postPrepare(JRE8_NAME);
+            MultiRTUtils.forceReread(JRE8_NAME);
+            return;
+        }
         installJreFromRelease(JRE8_ZIP_URL, JRE8_NAME, 8);
     }
 
@@ -238,7 +248,7 @@ public class NewJREUtil {
 
         // Game butuh Java 8 tapi belum ada runtime 8 sama sekali: unduh dari GitHub release
         if (forcedVersion == 8 && !userChoiceOk && MultiRTUtils.getExactJreName(8) == null) {
-            installJre8FromRelease();
+            installJre8(assetManager);
         }
 
         boolean runtimeOk = userChoiceOk || (forcedVersion != 0

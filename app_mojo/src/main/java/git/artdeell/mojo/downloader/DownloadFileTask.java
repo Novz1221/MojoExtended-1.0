@@ -23,6 +23,27 @@ public class DownloadFileTask extends DownloaderTask implements BytesCopiedListe
     @Override
     protected void performTask() throws IOException {
         if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
+        try (InputStream local = Downloader.bundledLibrary(mMetadata.url)) {
+            if (local != null) {
+                git.artdeell.mojo.utils.FileUtils.ensureParentDirectory(mPartFile);
+                git.artdeell.mojo.utils.FileUtils.ensureParentDirectory(mMetadata.path);
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(mPartFile)) {
+                    byte[] buffer = new byte[32768];
+                    for (int n; (n = local.read(buffer)) != -1;) {
+                        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
+                        out.write(buffer, 0, n);
+                    }
+                }
+                if (mMetadata.sha1Hash != null && !HashUtils.compareSHA1(mPartFile, mMetadata.sha1Hash)) {
+                    mPartFile.delete();
+                    throw new VerificationException("Bundled library mismatch: " + mMetadata.path);
+                }
+                movePartFile();
+                mDownloader.addSize(mMetadata.path.length());
+                mDownloader.submitFileForRecheck(mMetadata);
+                return;
+            }
+        }
         int status;
         try {
             status = RustCore.download(mPartFile, mMetadata.path, mMetadata.size,

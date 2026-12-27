@@ -73,7 +73,7 @@ public class MojoApplication extends Application {
 		
 		try {
 			super.onCreate();
-			git.artdeell.mojo.downloader.GitHubTls.init(getAssets());
+			git.artdeell.mojo.downloader.Downloader.initAssets(getAssets());
 			if(Tools.checkStorageRoot(this)){
 				// Implicitly initializes early constants and storage constants.
 				// Required to run the main activity properly.
