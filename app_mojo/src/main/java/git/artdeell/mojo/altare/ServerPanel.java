@@ -9,6 +9,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.Window;
 import android.view.animation.PathInterpolator;
+import java.io.IOException;
 import java.util.*;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -35,7 +36,7 @@ import git.artdeell.mojo.R;
 public final class ServerPanel {
     private final Activity host;
     private final TokenStore store;
-    private final androidx.activity.result.ActivityResultLauncher<android.content.Intent> uploadPicker;
+    private final androidx.activity.result.ActivityResultLauncher<String> uploadPicker;
     private String uploadFolder;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Dialog dialog;
