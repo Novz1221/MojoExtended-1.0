@@ -37,6 +37,7 @@ public final class ServerPanel {
     private final Activity host;
     private final TokenStore store;
     private final androidx.activity.result.ActivityResultLauncher<String> uploadPicker;
+    private final String uploadKey = "altare_upload_" + System.nanoTime();
     private String uploadFolder;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Dialog dialog;
@@ -129,8 +130,10 @@ public final class ServerPanel {
         workspace.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         main.addView(tabs, -1, -2);
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(this::syncLayout));
-        uploadPicker = ((androidx.activity.ComponentActivity) host).registerForActivityResult(
-                new androidx.activity.result.contract.ActivityResultContracts.GetContent(), uri -> {
+        // Register directly on the registry (without LifecycleOwner) so this works even when
+        // the activity is already RESUMED; unregistered in the dismiss listener.
+        uploadPicker = ((androidx.activity.ComponentActivity) host).getActivityResultRegistry().register(
+                uploadKey, new androidx.activity.result.contract.ActivityResultContracts.GetContent(), uri -> {
                     if (uri != null && uploadFolder != null) upload(uploadFolder, uri);
                 });
         dialog.setContentView(root);
@@ -140,6 +143,9 @@ public final class ServerPanel {
             return true;
         });
         dialog.setOnDismissListener(d -> {
+            try {
+                ((androidx.activity.ComponentActivity) host).getActivityResultRegistry().unregister(uploadKey);
+            } catch (Exception ignored) { }
             if (host instanceof git.artdeell.mojo.game.GameActivity && !host.isFinishing() && !host.isDestroyed())
                 host.setRequestedOrientation(originalOrientation);
             cancelRefresh();
