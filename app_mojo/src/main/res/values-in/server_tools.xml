@@ -12,6 +12,8 @@
     <string name="srv_scopes">Opsional: servers:backups untuk cadangan dan servers:activity untuk riwayat.</string>
     <string name="srv_search">Cari</string>
     <string name="srv_new_file">File baru</string>
+    <string name="srv_upload">↑ Unggah</string>
+    <string name="srv_uploaded">Berhasil mengunggah %1$s</string>
     <string name="srv_new_folder">Folder baru</string>
     <string name="srv_move">Pindah / ganti nama</string>
     <string name="srv_copy">Duplikat</string>

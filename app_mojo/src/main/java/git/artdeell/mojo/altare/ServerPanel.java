@@ -27,6 +27,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import git.artdeell.mojo.LauncherActivity;
+import git.artdeell.mojo.utils.Fluid;
 import git.artdeell.mojo.contentbrowser.ImageLoader;
 import git.artdeell.mojo.R;
 
@@ -34,6 +35,8 @@ import git.artdeell.mojo.R;
 public final class ServerPanel {
     private final Activity host;
     private final TokenStore store;
+    private final androidx.activity.result.ActivityResultLauncher<android.content.Intent> uploadPicker;
+    private String uploadFolder;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Dialog dialog;
     private final TextView heading;
@@ -125,6 +128,10 @@ public final class ServerPanel {
         workspace.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         main.addView(tabs, -1, -2);
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(this::syncLayout));
+        uploadPicker = ((androidx.activity.ComponentActivity) host).registerForActivityResult(
+                new androidx.activity.result.contract.ActivityResultContracts.GetContent(), uri -> {
+                    if (uri != null && uploadFolder != null) upload(uploadFolder, uri);
+                });
         dialog.setContentView(root);
         dialog.setOnKeyListener((d, key, event) -> {
             if (key != android.view.KeyEvent.KEYCODE_BACK || back == null) return false;
@@ -164,7 +171,7 @@ public final class ServerPanel {
         dialog.getWindow().getDecorView().setScaleX(.96f);
         dialog.getWindow().getDecorView().setScaleY(.96f);
         dialog.getWindow().getDecorView().animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(320)
-                .setInterpolator(new PathInterpolator(.22f, 1.24f, .36f, 1f)).start();
+                .setInterpolator(Fluid.expressive()).start();
         login();
         task(store::load, token -> { if (token != null) connect(token, false); });
     }
@@ -326,9 +333,9 @@ public final class ServerPanel {
                 child.setTranslationY(dp(14));
                 child.setScaleX(.97f);
                 child.setScaleY(.97f);
-                child.animate().alpha(1f).translationY(0).scaleX(1f).scaleY(1f).setDuration(420)
-                        .setStartDelay(i * 24L)
-                        .setInterpolator(new PathInterpolator(.22f, 1.16f, .36f, 1f)).start();
+                child.animate().alpha(1f).translationY(0).scaleX(1f).scaleY(1f).setDuration(520)
+                        .setStartDelay(i * 30L)
+                        .setInterpolator(Fluid.expressive()).start();
             }
         });
     }
@@ -414,20 +421,7 @@ public final class ServerPanel {
         button.setSingleLine(false);
         button.setAllCaps(false);
         button.setText(label);
-        // Springy touch feedback without the global bounce helper conflicting with page motion.
-        button.setOnTouchListener((view, event) -> {
-            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                view.animate().cancel();
-                view.animate().scaleX(.95f).scaleY(.95f).setDuration(100)
-                        .setInterpolator(new PathInterpolator(.2f, 0, .2f, 1f)).start();
-            } else if (event.getActionMasked() == MotionEvent.ACTION_UP
-                    || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-                view.animate().cancel();
-                view.animate().scaleX(1f).scaleY(1f).setDuration(360)
-                        .setInterpolator(new PathInterpolator(.22f, 1.28f, .36f, 1f)).start();
-            }
-            return false;
-        });
+        Fluid.pressButtons(button);
         button.setOnClickListener(v -> { if (!busy) click.run(); });
         return button;
     }
@@ -769,10 +763,10 @@ public final class ServerPanel {
         toggle.setOnCheckedChangeListener((view, value) -> {
             view.setBackground(surface(value ? SELECTED : CARD, 22));
             view.animate().cancel();
-            view.animate().scaleX(.96f).scaleY(.96f).setDuration(90)
-                    .setInterpolator(new PathInterpolator(.2f, 0, .2f, 1f))
-                    .withEndAction(() -> view.animate().scaleX(1f).scaleY(1f).setDuration(300)
-                            .setInterpolator(new PathInterpolator(.22f, 1.28f, .36f, 1f)).start()).start();
+            view.animate().scaleX(.95f).scaleY(.95f).setDuration(150)
+                    .setInterpolator(Fluid.pressIn())
+                    .withEndAction(() -> view.animate().scaleX(1f).scaleY(1f).setDuration(520)
+                            .setInterpolator(Fluid.pressOut()).start()).start();
             change.accept(value);
         });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
@@ -979,8 +973,37 @@ public final class ServerPanel {
             LinearLayout controls = row();
             action(controls, host.getString(R.string.srv_new_file), () -> change(path, null, false));
             action(controls, host.getString(R.string.srv_new_folder), () -> change(path, null, true));
+            if (api.can("files")) {
+                tone(action(controls, host.getString(R.string.srv_upload), () -> {
+                    uploadFolder = path;
+                    uploadPicker.launch("*/*");
+                }), ACCENT, CARD);
+            }
             action(controls, host.getString(R.string.altare_refresh), () -> files(path));
             browser(path, items, false);
+        });
+    }
+
+    private void upload(String folder, android.net.Uri uri) {
+        task(() -> {
+            android.database.Cursor cursor = host.getContentResolver().query(uri, null, null, null, null);
+            String name = null;
+            if (cursor != null) {
+                try {
+                    if (cursor.moveToFirst()) {
+                        int index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                        if (index >= 0) name = cursor.getString(index);
+                    }
+                } finally { cursor.close(); }
+            }
+            if (name == null || !validLeaf(name)) throw new IOException(host.getString(R.string.srv_invalid));
+            String link = api.post(id, "/files/uploads/url", new JSONObject().put("directory", folder))
+                    .getString("url");
+            api.upload(link, name, uri, host.getContentResolver());
+            return name;
+        }, name -> {
+            Toast.makeText(host, host.getString(R.string.srv_uploaded, name), Toast.LENGTH_LONG).show();
+            files(folder);
         });
     }
 

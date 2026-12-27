@@ -12,6 +12,8 @@
     <string name="srv_scopes">Optional: servers:backups for backups and servers:activity for history.</string>
     <string name="srv_search">Search</string>
     <string name="srv_new_file">New file</string>
+    <string name="srv_upload">↑ Upload</string>
+    <string name="srv_uploaded">Uploaded %1$s</string>
     <string name="srv_new_folder">New folder</string>
     <string name="srv_move">Move / rename</string>
     <string name="srv_copy">Duplicate</string>

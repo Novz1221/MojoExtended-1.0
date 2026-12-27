@@ -41,6 +41,34 @@ final class AltareApi {
         return request(servers + "/" + Uri.encode(server) + path, body);
     }
 
+    /** Multipart upload to the short-lived URL returned by /files/uploads/url. */
+    void upload(String targetUrl, String filename, android.net.Uri source, android.content.ContentResolver resolver) throws Exception {
+        String boundary = "mojo" + System.nanoTime();
+        URL url = new URL(targetUrl);
+        java.net.HttpURLConnection http = (java.net.HttpURLConnection) url.openConnection();
+        try {
+            http.setInstanceFollowRedirects(true);
+            http.setUseCaches(false);
+            http.setConnectTimeout(15000);
+            http.setReadTimeout(60000);
+            http.setRequestMethod("POST");
+            http.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+            http.setDoOutput(true);
+            http.setChunkedStreamingMode(65536);
+            try (OutputStream out = http.getOutputStream();
+                 InputStream in = resolver.openInputStream(source)) {
+                if (in == null) throw new IOException("Cannot read selected file");
+                out.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"files\"; filename=\""
+                        + filename.replace("\"", "") + "\"\r\nContent-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+                byte[] block = new byte[65536];
+                for (int n; (n = in.read(block)) != -1;) out.write(block, 0, n);
+                out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+            }
+            int code = http.getResponseCode();
+            if (code < 200 || code >= 300) throw new Failure(code);
+        } finally { http.disconnect(); }
+    }
+
     private JSONObject request(String path, JSONObject body) throws Exception {
         HttpsURLConnection http = (HttpsURLConnection) new URL(BASE + path).openConnection();
         try {

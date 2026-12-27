@@ -5,6 +5,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
+import android.view.animation.Interpolator;
 import android.widget.AbsListView;
 import android.widget.Button;
 import android.widget.CompoundButton;
@@ -19,6 +20,25 @@ import git.artdeell.mojo.R;
 /** Spring-like motion helpers shared by all launcher screens. */
 public final class Fluid {
     private Fluid() {}
+
+    // Underdamped spring response: lively at first, then settles smoothly without abrupt stops.
+    public static Interpolator spring(float damping, float frequency) {
+        final float zeta = Math.max(0.25f, Math.min(1f, damping));
+        final float omega = Math.max(4f, Math.min(24f, frequency));
+        final float wd = omega * (float) Math.sqrt(1 - zeta * zeta);
+        final float a = zeta * omega;
+        final float end = 1 - (float) (Math.exp(-a) * (Math.cos(wd) + a / wd * Math.sin(wd)));
+        return t -> {
+            if (t <= 0f) return 0f;
+            if (t >= 1f) return 1f;
+            double e = Math.exp(-a * t);
+            return (float) ((1 - e * (Math.cos(wd * t) + a / wd * Math.sin(wd * t))) / end);
+        };
+    }
+
+    public static Interpolator expressive() { return spring(.62f, 12f); }
+    public static Interpolator pressIn() { return spring(.86f, 16f); }
+    public static Interpolator pressOut() { return spring(.58f, 11f); }
 
     /** Mode Superlite: tanpa animasi. */
     private static boolean off(View view) {
@@ -113,14 +133,14 @@ public final class Fluid {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 view.animate().cancel();
-                view.animate().scaleX(0.94f).scaleY(0.94f).setDuration(110)
-                        .setInterpolator(Motion.decelerate(1f)).start();
+                view.animate().scaleX(0.93f).scaleY(0.93f).setDuration(150)
+                        .setInterpolator(pressIn()).start();
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
                 view.animate().cancel();
-                view.animate().scaleX(1f).scaleY(1f).setDuration(380)
-                        .setInterpolator(Motion.bounce(2.4f)).start();
+                view.animate().scaleX(1f).scaleY(1f).setDuration(520)
+                        .setInterpolator(pressOut()).start();
                 break;
             default:
                 break;
@@ -135,15 +155,15 @@ public final class Fluid {
             settle(view);
             return;
         }
-        float shift = 20f * view.getResources().getDisplayMetrics().density;
+        float shift = 24f * view.getResources().getDisplayMetrics().density;
         view.animate().cancel();
         view.setAlpha(0f);
         view.setTranslationY(shift);
-        view.setScaleX(0.93f);
-        view.setScaleY(0.93f);
+        view.setScaleX(0.94f);
+        view.setScaleY(0.94f);
         view.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f)
-                .setStartDelay(Math.min(index, 10) * 60L).setDuration(480)
-                .setInterpolator(Motion.bounce(0.9f)).start();
+                .setStartDelay(Math.min(index, 10) * 42L).setDuration(560)
+                .setInterpolator(expressive()).start();
     }
 
     public static void stagger(View... views) {
@@ -165,8 +185,8 @@ public final class Fluid {
         view.animate().cancel();
         view.setAlpha(0f);
         view.setTranslationY(shift);
-        view.animate().alpha(1f).translationY(0f).setStartDelay(Math.min(position, 8) * 35L)
-                .setDuration(420).setInterpolator(Motion.decelerate(2f)).start();
+        view.animate().alpha(1f).translationY(0f).setStartDelay(Math.min(position, 8) * 28L)
+                .setDuration(480).setInterpolator(expressive()).start();
     }
 
     /**
@@ -183,10 +203,10 @@ public final class Fluid {
     public static void pop(View view) {
         if (view == null || off(view)) return;
         view.animate().cancel();
-        view.setScaleX(0.78f);
-        view.setScaleY(0.78f);
-        view.animate().scaleX(1f).scaleY(1f).setDuration(420)
-                .setInterpolator(Motion.bounce(3f)).start();
+        view.setScaleX(0.84f);
+        view.setScaleY(0.84f);
+        view.animate().scaleX(1f).scaleY(1f).setDuration(480)
+                .setInterpolator(spring(.5f, 14f)).start();
     }
 
     /** Fades a view in or out and updates its visibility around the animation. */
