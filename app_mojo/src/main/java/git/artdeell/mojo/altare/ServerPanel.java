@@ -38,7 +38,6 @@ public final class ServerPanel {
     private final TokenStore store;
     private final androidx.activity.result.ActivityResultLauncher<String> uploadPicker;
     private final String uploadKey = "altare_upload_" + System.nanoTime();
-    private final UploadLifecycle uploadOwner = new UploadLifecycle();
     private String uploadFolder;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Dialog dialog;
@@ -131,12 +130,13 @@ public final class ServerPanel {
         workspace.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         main.addView(tabs, -1, -2);
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(this::syncLayout));
-        // Use a lifecycle kept at INITIALIZED so registration is allowed after RESUMED,
-        // then DESTROY it on dismiss so AndroidX unregisters the picker automatically.
+        // Panels open after STARTED. Register directly and release the launcher on dismiss.
         uploadPicker = ((androidx.activity.ComponentActivity) host).getActivityResultRegistry().register(
-                uploadKey, uploadOwner,
+                uploadKey,
                 new androidx.activity.result.contract.ActivityResultContracts.GetContent(), uri -> {
-                    if (uri != null && uploadFolder != null) upload(uploadFolder, uri);
+                    String folder = uploadFolder;
+                    uploadFolder = null;
+                    if (uri != null && folder != null && dialog.isShowing()) upload(folder, uri);
                 });
         dialog.setContentView(root);
         dialog.setOnKeyListener((d, key, event) -> {
@@ -145,7 +145,7 @@ public final class ServerPanel {
             return true;
         });
         dialog.setOnDismissListener(d -> {
-            uploadOwner.close();
+            uploadPicker.unregister();
             if (host instanceof git.artdeell.mojo.game.GameActivity && !host.isFinishing() && !host.isDestroyed())
                 host.setRequestedOrientation(originalOrientation);
             cancelRefresh();
@@ -238,15 +238,6 @@ public final class ServerPanel {
             }
         }
         workspace.requestLayout();
-    }
-
-    private static final class UploadLifecycle implements androidx.lifecycle.LifecycleOwner {
-        private final androidx.lifecycle.LifecycleRegistry registry = new androidx.lifecycle.LifecycleRegistry(this);
-        @Override public androidx.lifecycle.Lifecycle getLifecycle() { return registry; }
-        void close() {
-            try { registry.markState(androidx.lifecycle.Lifecycle.State.DESTROYED); }
-            catch (Exception ignored) { }
-        }
     }
 
     private LinearLayout column() {

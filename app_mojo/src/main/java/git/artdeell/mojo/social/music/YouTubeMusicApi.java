@@ -323,11 +323,10 @@ public final class YouTubeMusicApi {
     public static void fetchAudio(android.content.Context ctx, String videoId, java.io.File target,
                                   StageCallback stage) throws IOException {
         StringBuilder reasons = new StringBuilder();
-        // Tahap 1: mesin Muzza (innertubex) dibatasi 25 detik total. Kalau mandek atau ditolak,
-        // langsung lanjut ke klien VR/iOS yang lebih stabil daripada mengulang Muzza berulang kali.
+        // Jangan mulai unduhan lain saat pekerja yang kehabisan waktu masih bisa menulis.
         ExecutorService muzzaPool = Executors.newSingleThreadExecutor();
         try {
-            Future<?> muzza = muzzaPool.submit(() -> {
+            Future<Void> muzza = muzzaPool.submit(() -> {
                 if (stage != null) stage.onStage("Mengambil tautan lagu (Muzza)…");
                 InnerTubeBridge.Resolved r = InnerTubeBridge.resolve(ctx, videoId);
                 if (stage != null) stage.onStage("Mengunduh lagu (" + r.client + ")…");
@@ -335,13 +334,14 @@ public final class YouTubeMusicApi {
                 if (ua == null) ua = r.headers.get("user-agent");
                 Stream ms = new Stream(r.url, ua != null ? ua : WEB_UA, r.length, r.headers, r.useChunks ? r.chunkBytes : 0);
                 download(ms, target);
+                return null;
             });
             try {
                 muzza.get(25, TimeUnit.SECONDS);
                 return;
             } catch (TimeoutException timeout) {
                 muzza.cancel(true);
-                reasons.append("Muzza: waktu habis 25 dtk. ");
+                throw new IOException("Muzza: waktu habis setelah 25 detik. Tekan Play untuk mencoba lagi.", timeout);
             } catch (ExecutionException failed) {
                 Throwable cause = failed.getCause();
                 reasons.append("Muzza: ")
@@ -353,7 +353,6 @@ public final class YouTubeMusicApi {
             throw new IOException("Pemutaran dibatalkan");
         } finally {
             muzzaPool.shutdownNow();
-            new java.io.File(target.getPath() + ".part").delete();
         }
         String visitorPot = null, videoPot = null;
         try {

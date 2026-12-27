@@ -40,7 +40,7 @@ public final class MusicPlayer {
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private MediaPlayer mp;
     private int index = -1;
-    private int generation;
+    private volatile int generation;
     private boolean repeat, loading, playing, retried;
     // MediaPlayer baru boleh ditanya posisi/durasi/seek setelah prepared; kalau tidak, ia mengirim onError(-38, 0)
     private volatile boolean prepared;
@@ -197,7 +197,7 @@ public final class MusicPlayer {
 
     private void setStage(int my, String text) {
         main.post(() -> {
-            if (my != generation) return;
+            if (my != generation || !loading || mp != null) return;
             stage = text;
             changed();
         });
@@ -215,6 +215,11 @@ public final class MusicPlayer {
         error = null;
         stage = "Mengambil tautan lagu…";
         changed();
+        main.postDelayed(() -> {
+            if (my == generation && loading && mp == null) {
+                fail("Waktu memuat lagu habis. Tekan Play untuk mencoba lagi.");
+            }
+        }, 60000L);
         MojoApplication.sExecutorService.execute(() -> {
             try {
                 File dir = new File(app.getCacheDir(), "music");
@@ -310,7 +315,7 @@ public final class MusicPlayer {
             });
             m.prepareAsync();
             main.postDelayed(() -> {
-                if (my == generation && loading) {
+                if (my == generation && mp == m && loading) {
                     file.delete();
                     fail("Waktu habis saat menyiapkan audio");
                 }
@@ -321,6 +326,7 @@ public final class MusicPlayer {
     }
 
     private void fail(String message) {
+        generation++;
         releasePlayer();
         loading = false;
         playing = false;
