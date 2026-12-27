@@ -305,6 +305,8 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     }
 
     private void ensureMusic() {
+        // Music extraction requires Android 6.0+; keep Android 5.0 usably without it.
+        if (android.os.Build.VERSION.SDK_INT < 23) return;
         if (mMusic == null) {
             mMusic = new git.artdeell.mojo.social.MusicOverlay(this, (android.view.ViewGroup) findViewById(android.R.id.content));
         }

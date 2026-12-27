@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- innertubex declares minSdk 23 for optional music search; guarded at runtime on API < 23. -->
+    <uses-sdk tools:overrideLibrary="com.metrolist.innertubex" />
     <uses-feature android:glEsVersion="0x00020000" />
     <uses-feature
         android:name="android.hardware.type.pc"
