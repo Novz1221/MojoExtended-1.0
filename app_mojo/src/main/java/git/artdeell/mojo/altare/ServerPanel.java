@@ -138,13 +138,14 @@ public final class ServerPanel {
             worker.shutdownNow();
             body.removeAllViews();
             api = null;
+            if (host instanceof git.artdeell.mojo.game.GameActivity game) game.clearServerPanel();
         });
     }
 
     public void show() {
         originalOrientation = host.getRequestedOrientation();
-        // Let the system rotate this panel freely, even when opened from landscape-locked gameplay.
-        host.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        // Follow the device orientation sensor (portrait and landscape) while this panel is open.
+        host.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
         dialog.show();
         dialog.getWindow().setLayout(-1, -1);
         dialog.getWindow().setStatusBarColor(BACKGROUND);

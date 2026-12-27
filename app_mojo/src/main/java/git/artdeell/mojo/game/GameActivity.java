@@ -95,6 +95,10 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     public void reloadServerOverlay() {
         if (serverOverlay != null && !isFinishing()) serverOverlay.reload();
     }
+
+    public void clearServerPanel() {
+        serverPanel = null;
+    }
     private final GameRecorder recorder = new GameRecorder(this);
     private final Runnable refreshAfterResume = () -> {
         if (launcherGLView != null && launcherGLView.isAttachedToWindow()) launcherGLView.refreshSize();
@@ -455,7 +459,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         // Layout resize is practically guaranteed on a configuration change, and `onConfigurationChanged`
         // does not implicitly start a layout. So, request a layout and expect the screen dimensions to be valid after the]
         // post.
-        if(mControlLayout == null || serverPanel != null) return;
+        if(mControlLayout == null) return;
         mControlLayout.requestLayout();
         mControlLayout.post(()->{
             // Child of mControlLayout, so refreshing size here is correct
