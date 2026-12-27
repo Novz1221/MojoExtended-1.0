@@ -143,14 +143,6 @@ jobs:
           name: app-release-noruntime
           path: out/app-release-noruntime-*.apk
 
-      - name: Build MojoMonitor plugin for release
-        if: github.event_name == 'workflow_dispatch' && inputs.publish
-        working-directory: server-monitor
-        run: |
-          curl -fsSL --retry 3 -o api.jar https://hub.spigotmc.org/nexus/content/repositories/snapshots/org/spigotmc/spigot-api/1.20.4-R0.1-SNAPSHOT/spigot-api-1.20.4-R0.1-20240423.152506-123.jar
-          javac -proc:none -cp api.jar -d classes MojoMonitor.java
-          jar --create --file ../out/MojoMonitor.jar -C classes . plugin.yml
-
       - name: Create Mojo Extended 1.0.1 Release
         if: github.event_name == 'workflow_dispatch' && inputs.publish
         uses: softprops/action-gh-release@v3
@@ -160,4 +152,3 @@ jobs:
           body_path: CHANGELOG-1.0.1.md
           files: |
             out/app-release-noruntime-*.apk
-            out/MojoMonitor.jar
