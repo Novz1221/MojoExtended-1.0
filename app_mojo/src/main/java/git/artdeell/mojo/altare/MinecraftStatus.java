@@ -6,7 +6,7 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 
-/** Java Edition Server List Ping for the address returned by the selected Altare server. */
+/** Java Edition Server List Ping for a user-selected server. */
 final class MinecraftStatus {
     final int online, max;
     final long response;
@@ -25,7 +25,7 @@ final class MinecraftStatus {
         JSONObject info = data.optJSONObject("version");
         version = info == null ? "" : info.optString("name");
         StringBuilder text = new StringBuilder();
-        if (aternos) appendText(data.opt("description"), text, 0);
+        appendText(data.opt("description"), text, 0);
         motd = text.toString().replaceAll("§.", "").trim();
         // The Aternos proxy can respond on behalf of a stopped server.
         offline = aternos && (version.equalsIgnoreCase("offline") ||
@@ -42,6 +42,10 @@ final class MinecraftStatus {
         } else if (part instanceof String str) {
             out.append(str, 0, Math.min(str.length(), 512 - out.length()));
         }
+    }
+
+    static boolean isAternos(String host) {
+        return host.endsWith(".aternos.me") || host.endsWith(".aternos.host");
     }
 
     static MinecraftStatus fetch(String address) throws Exception {
@@ -77,7 +81,7 @@ final class MinecraftStatus {
             in.readFully(json);
             return new MinecraftStatus(new JSONObject(new String(json, StandardCharsets.UTF_8)),
                     android.os.SystemClock.elapsedRealtime() - sent,
-                    host.endsWith(".aternos.me") || host.endsWith(".aternos.host"));
+                    isAternos(host));
         }
     }
 

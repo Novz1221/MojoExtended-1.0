@@ -1,9 +1,12 @@
 <resources>
-    <string name="altare_menu">Altare • Aternos</string>
+    <string name="altare_menu">Server Monitor</string>
+    <string name="monitor_address">Enter a Minecraft Java hostname or IP and port (default 25565). Use the actual port if the domain uses SRV records. Status refreshes every 15 seconds.</string>
+    <string name="aternos_servers">Aternos • Server panel</string>
+    <string name="aternos_browser">If the panel or login fails, open Aternos in your browser.</string>
     <string name="aternos_monitor">Save and monitor</string>
     <string name="aternos_address">Enter the Java address and port from Connect. Default: 25565. If unavailable, try the DynIP and port. DynIP changes after each restart.</string>
     <string name="aternos_remove">Remove %1$s from this device?</string>
-    <string name="aternos_panel">Links open the official panel in your browser. Check which server is selected there before making changes.</string>
+    <string name="aternos_panel">Check the selected server in the official Aternos panel before making changes. Use Browser if login fails.</string>
     <string name="altare_help">In Altare, open Team → Settings → API tokens. Limit the token to your Minecraft server. Select servers:view, plus servers:power for controls and servers:files for files and Minecraft logs.</string>
     <string name="altare_remember">Remember encrypted token on this device</string>
     <string name="altare_warning">Only use trusted mods. Mods run with the same app permissions.</string>
