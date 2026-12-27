@@ -75,33 +75,22 @@ public final class RendererLibs {
 
         int count = 0;
         try {
-            for (String folder : FOLDERS) {
-                // Mesa bisa dibundel lewat renderer_libs/mesa/<abi> → jniLibs; kalau sudah ada,
-                // tidak perlu diunduh lagi dari repo.
-                if ("mesa".equals(folder)
-                        && new File(Tools.NATIVE_LIB_DIR, "libEGL_mesa.so").exists()) continue;
-                String api = "https://api.github.com/repos/" + BuildConfig.REPO_SLUG
-                        + "/contents/renderer_libs/" + folder + "/" + abi
-                        + "?ref=" + BuildConfig.REPO_BRANCH;
-                JsonArray listing;
-                try {
-                    JsonElement root = JsonParser.parseString(downloadString(api));
-                    listing = root.getAsJsonArray();
-                } catch (Exception e) {
-                    Log.w(TAG, "Folder renderer_libs/" + folder + "/" + abi + " tidak tersedia: " + e);
-                    continue; // Mesa belum ada → LTW tetap dipakai
-                }
-                for (JsonElement el : listing) {
-                    JsonObject o = el.getAsJsonObject();
-                    String name = o.get("name").getAsString();
-                    if (!"file".equals(o.get("type").getAsString()) || !name.endsWith(".so")) continue;
-                    if (o.get("download_url").isJsonNull()) continue;
-                    File out = new File(tmp, name);
-                    downloadToFile(o.get("download_url").getAsString(), out);
-                    if (out.length() < 10 * 1024) throw new IOException("File " + name + " tidak valid");
-                    count++;
-                    Log.i(TAG, "Downloaded " + folder + "/" + name);
-                }
+            // Direct raw URLs for both armeabi-v7a and arm64-v8a; no api.github.com rate limit.
+            String raw = "https://raw.githubusercontent.com/" + BuildConfig.REPO_SLUG
+                    + "/" + BuildConfig.REPO_BRANCH + "/renderer_libs/ltw/" + abi + "/libltw.so";
+            try {
+                File out = new File(tmp, "libltw.so");
+                downloadToFile(raw, out);
+                if (out.length() < 10 * 1024) throw new IOException("File libltw.so tidak valid");
+                count++;
+                Log.i(TAG, "Downloaded ltw/libltw.so for " + abi);
+            } catch (Exception e) {
+                Log.w(TAG, "Renderer_libs/ltw/" + abi + " tidak tersedia: " + e);
+            }
+            // Mesa bisa dibundel lewat renderer_libs/mesa/<abi> → jniLibs; kalau sudah ada,
+            // tidak perlu diunduh lagi dari repo.
+            if (new File(Tools.NATIVE_LIB_DIR, "libEGL_mesa.so").exists()) {
+                Log.i(TAG, "Mesa bundled, skipping repo download for " + abi);
             }
             if (count == 0) {
                 failed = true;
