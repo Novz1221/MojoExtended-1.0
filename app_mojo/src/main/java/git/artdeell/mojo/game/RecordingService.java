@@ -43,7 +43,8 @@ public final class RecordingService extends Service {
             } else startForeground(9247, notification);
             Intent consent = intent.getParcelableExtra("consent");
             active.service = this;
-            active.start(getSystemService(MediaProjectionManager.class).getMediaProjection(Activity.RESULT_OK, consent));
+            MediaProjectionManager manager = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+            active.start(manager.getMediaProjection(Activity.RESULT_OK, consent));
         } catch (RuntimeException e) {
             active.fail(e);
             stopSelf();

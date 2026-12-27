@@ -25,6 +25,7 @@ final class GameRecorder {
     private static final int[] HEIGHTS = {360, 480, 720, 1080, 0};
     private final GameActivity activity;
     private final ActivityResultLauncher<String> audioPermission;
+    private final ActivityResultLauncher<String> storagePermission;
     private final ActivityResultLauncher<Intent> capturePermission;
     private RecordingSession session;
     private boolean pending;
@@ -41,6 +42,10 @@ final class GameRecorder {
             if (!pending) return;
             if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) begin(result.getData());
             else denied();
+        });
+        storagePermission = activity.registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+            if (!pending) return;
+            if (granted) requestAudio(); else denied();
         });
     }
 
@@ -98,11 +103,18 @@ final class GameRecorder {
                     prefs.edit().putInt("record_audio", audio).putInt("record_size", resolution.getSelectedItemPosition())
                             .putInt("record_scope", screen.getSelectedItemPosition()).putInt("record_mbps", slider.getProgress() + 1).apply();
                     pending = true;
-                    if (audio == 0) requestScreen(); else audioPermission.launch(Manifest.permission.RECORD_AUDIO);
+                    if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT < 29)
+                        storagePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE);
+                    else requestAudio();
                 });
             }
         };
         dialog.appear(true);
+    }
+
+    private void requestAudio() {
+        if (LauncherPreferences.DEFAULT_PREF.getInt("record_audio", 0) == 0) requestScreen();
+        else audioPermission.launch(Manifest.permission.RECORD_AUDIO);
     }
 
     private void requestScreen() {
@@ -112,7 +124,7 @@ final class GameRecorder {
             return;
         }
         try {
-            MediaProjectionManager manager = activity.getSystemService(MediaProjectionManager.class);
+            MediaProjectionManager manager = (MediaProjectionManager) activity.getSystemService(Activity.MEDIA_PROJECTION_SERVICE);
             capturePermission.launch(Build.VERSION.SDK_INT >= 34
                     ? manager.createScreenCaptureIntent(MediaProjectionConfig.createConfigForDefaultDisplay())
                     : manager.createScreenCaptureIntent());

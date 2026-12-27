@@ -1,6 +1,12 @@
 package git.artdeell.mojo.game;
 
 import android.content.Context;
+import android.content.ContentValues;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.os.ParcelFileDescriptor;
+import android.provider.MediaStore;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.hardware.display.DisplayManager;
@@ -23,7 +29,6 @@ import java.util.Date;
 import java.util.Locale;
 
 import git.artdeell.mojo.R;
-import git.artdeell.mojo.Tools;
 
 /** All codec, audio and muxer calls are serialized on one worker. */
 final class RecordingSession {
@@ -70,13 +75,30 @@ final class RecordingSession {
 
     private void run() {
         File file = null;
+        Uri item = null;
+        String name = "Mojo_" + new SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(new Date()) + ".mp4";
         Throwable error = null;
         try {
-            File folder = new File(Tools.DIR_GAME_HOME, "recordings");
-            if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException(folder.toString());
-            String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(new Date());
-            file = new File(folder, "Mojo_" + stamp + ".mp4");
-            muxer = new MediaMuxer(file.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Video.Media.DISPLAY_NAME, name);
+                values.put(MediaStore.Video.Media.MIME_TYPE, "video/mp4");
+                values.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/");
+                values.put(MediaStore.Video.Media.IS_PENDING, 1);
+                item = context.getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values);
+                if (item == null) throw new IOException("Cannot create video in Movies");
+                try (ParcelFileDescriptor fd = context.getContentResolver().openFileDescriptor(item, "rw")) {
+                    if (fd == null) throw new IOException("Cannot open video in Movies");
+                    muxer = new MediaMuxer(fd.getFileDescriptor(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+                }
+            } else {
+                File folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES);
+                if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException(folder.toString());
+                File target = new File(folder, name);
+                if (!target.createNewFile()) throw new IOException("Video already exists");
+                file = target;
+                muxer = new MediaMuxer(file.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            }
             MediaFormat format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height);
             format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
             format.setInteger(MediaFormat.KEY_BIT_RATE, mbps * 1_000_000);
@@ -106,10 +128,26 @@ final class RecordingSession {
             if (sound != null) release(sound.codec::release);
             if (muxer != null) release(muxer::release);
         }
+        if (error == null && item != null) {
+            try {
+                ContentValues values = new ContentValues();
+                values.put(MediaStore.Video.Media.IS_PENDING, 0);
+                if (context.getContentResolver().update(item, values, null, null) != 1)
+                    throw new IOException("Cannot publish video in Movies");
+            } catch (Exception e) { error = e; }
+        }
         if (error != null) {
             if (file != null) file.delete();
+            if (item != null) {
+                Uri incomplete = item;
+                release(() -> context.getContentResolver().delete(incomplete, null, null));
+            }
             fail(error);
-        } else complete(context.getString(R.string.record_saved, file.getAbsolutePath()));
+        } else {
+            if (file != null) MediaScannerConnection.scanFile(context, new String[]{file.getAbsolutePath()},
+                    new String[]{"video/mp4"}, null);
+            complete(context.getString(R.string.record_saved, Environment.DIRECTORY_MOVIES + "/" + name));
+        }
     }
 
     private static void release(Runnable action) {
