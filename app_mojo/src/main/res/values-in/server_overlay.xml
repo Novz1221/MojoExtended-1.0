@@ -1,7 +1,10 @@
 <resources>
     <string name="hud_preview">Pratinjau · data contoh</string>
     <string name="hud_background">Latar belakang</string>
-    <string name="hud_memory">Memori</string>
+    <string name="hud_memory">RAM bebas</string>
+    <string name="hud_opacity">Kepekatan latar hitam</string>
+    <string name="hud_state">Status server</string>
+    <string name="hud_unreachable">● Tak terjangkau</string>
     <string name="hud_position">Posisi</string>
     <string-array name="hud_positions">
         <item>Kiri atas</item><item>Atas</item><item>Kanan atas</item>
@@ -13,7 +16,7 @@
     <string name="hud_down">↓ Ke bawah</string>
     <string name="hud_size">Ukuran teks</string>
     <string name="hud_interval">Interval pembaruan</string>
-    <string name="hud_info">Overlay muncul di dalam game. RAM menunjukkan memori proses game. FPS dihitung tiap detik. Ping dan TPS mengikuti server yang dipilih saat menyimpan, termasuk saat bermain di dunia lain. Jeda permintaan minimal 3 detik. TPS tampil — jika server tidak menyertakannya dalam status.</string>
+    <string name="hud_info">Overlay memantau server yang dipilih saat menyimpan. Ping dan status memakai respons Minecraft. Untuk RAM bebas dan TPS, pasang MojoMonitor.jar di /plugins, restart server, lalu simpan token Altare dengan izin servers:view dan servers:files. Tanda — berarti data tidak tersedia. Tak terjangkau juga bisa terjadi saat jaringan bermasalah.</string>
     <string name="hud_choose">Pilih minimal satu statistik.</string>
     <string name="hud_error">Gagal menyimpan pengaturan overlay.</string>
     <string name="hud_saved">Pengaturan overlay disimpan.</string>

@@ -36,13 +36,6 @@ public final class RustCore {
     private RustCore() {}
 
     private static native void setPacing(int fps, float refreshRate);
-    private static native int frameRate();
-
-    public static int gameFps() {
-        if (!available) return 0;
-        try { return frameRate(); }
-        catch (UnsatisfiedLinkError olderLibrary) { return 0; }
-    }
 
     public static boolean configurePacing(int fps, float refreshRate) {
         if (!available) return false;

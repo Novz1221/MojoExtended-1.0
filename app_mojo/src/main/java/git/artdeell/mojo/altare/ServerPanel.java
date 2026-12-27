@@ -574,6 +574,7 @@ public final class ServerPanel {
         page("Overlay  /  " + name, this::details);
         ServerOverlay.Settings s = ServerOverlay.Settings.read(host);
         s.address = serverAddress;
+        s.server = id;
         FrameLayout preview = new FrameLayout(host);
         overlayPreview = preview;
         GradientDrawable scene = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -590,12 +591,12 @@ public final class ServerPanel {
         Runnable refresh = () -> {
             s.style(sample, true);
             if (preview.getHeight() > 0 && s.vertical) {
-                int lines = (s.fps ? 1 : 0) + (s.memory ? 1 : 0) + (s.ping ? 1 : 0) + (s.tps ? 1 : 0);
+                int lines = (s.state ? 1 : 0) + (s.memory ? 1 : 0) + (s.ping ? 1 : 0) + (s.tps ? 1 : 0);
                 float available = Math.max(dp(6), preview.getHeight() - dp(24));
                 sample.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
                         Math.min(sample.getTextSize(), available / (1.4f * Math.max(1, lines))));
             }
-            sample.setText(s.format(60, 1536, 42, 19.9));
+            sample.setText(s.format(host, 1, 1536, 42, 19.9));
             sample.setVisibility(sample.length() == 0 ? View.GONE : View.VISIBLE);
         };
         preview.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
@@ -608,11 +609,12 @@ public final class ServerPanel {
             s.background = value; refresh.run();
         });
         LinearLayout local = row();
-        overlaySwitch(local, "FPS", s.fps, value -> { s.fps = value; refresh.run(); });
+        overlaySwitch(local, host.getString(R.string.hud_state), s.state, value -> { s.state = value; refresh.run(); });
         overlaySwitch(local, host.getString(R.string.hud_memory), s.memory, value -> { s.memory = value; refresh.run(); });
         LinearLayout remote = row();
         overlaySwitch(remote, "TPS", s.tps, value -> { s.tps = value; refresh.run(); });
         overlaySwitch(remote, "Ping", s.ping, value -> { s.ping = value; refresh.run(); });
+        overlaySlider(R.string.hud_opacity, 0, 100, 5, s.opacity, "%", value -> { s.opacity = value; refresh.run(); });
         section(host.getString(R.string.hud_position));
         String[] arrows = {"↖", "↑", "↗", "←", "●", "→", "↙", "↓", "↘"};
         String[] positions = host.getResources().getStringArray(R.array.hud_positions);
@@ -647,10 +649,10 @@ public final class ServerPanel {
         down.setOnClickListener(v -> { s.vertical = true; orient.run(); });
         orient.run();
         overlaySlider(R.string.hud_size, 9, 28, 1, s.size, "sp", value -> { s.size = value; refresh.run(); });
-        overlaySlider(R.string.hud_interval, 250, 5000, 250, s.interval, "ms", value -> s.interval = value);
+        overlaySlider(R.string.hud_interval, 3000, 30000, 1000, s.interval, "ms", value -> s.interval = value);
         text(host.getString(R.string.hud_info));
         tone(action(body, host.getString(R.string.global_save), () -> {
-            if (s.enabled && !(s.fps || s.memory || s.tps || s.ping)) { message(R.string.hud_choose); return; }
+            if (s.enabled && !(s.state || s.memory || s.tps || s.ping)) { message(R.string.hud_choose); return; }
             if (!s.save(host)) { message(R.string.hud_error); return; }
             if (host instanceof git.artdeell.mojo.game.GameActivity game) game.reloadServerOverlay();
             message(R.string.hud_saved);
@@ -663,11 +665,18 @@ public final class ServerPanel {
         toggle.setText(title);
         toggle.setTextColor(TEXT);
         toggle.setTextSize(14);
-        toggle.setBackground(surface(CARD, 12));
+        int[][] states = {{android.R.attr.state_checked}, {}};
+        toggle.setTrackTintList(new ColorStateList(states, new int[]{0xffaec9ff, 0xffd3d8e2}));
+        toggle.setThumbTintList(new ColorStateList(states, new int[]{0xff185abc, 0xff646e7d}));
+        toggle.setSwitchPadding(dp(6));
+        toggle.setBackground(surface(checked ? 0xffe0ecff : CARD, 18));
         toggle.setPadding(dp(10), dp(6), dp(10), dp(6));
         toggle.setMinHeight(dp(48));
         toggle.setChecked(checked);
-        toggle.setOnCheckedChangeListener((view, value) -> change.accept(value));
+        toggle.setOnCheckedChangeListener((view, value) -> {
+            view.setBackground(surface(value ? 0xffe0ecff : CARD, 18));
+            change.accept(value);
+        });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
         params.setMargins(dp(3), dp(3), dp(3), dp(3));
         line.addView(toggle, params);
