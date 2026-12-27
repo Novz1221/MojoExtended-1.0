@@ -28,7 +28,7 @@ public class DataMigrator {
     private final Uri uri;
     private final Activity activity;
     private double progress;
-    private static final int MIN_FREE_SPACE = 2048; // required free space in megabytes
+    private static final int MIN_FREE_SPACE = 0; // no artificial storage gate
     private static final String[] TREE_PROJECTION = {
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_MIME_TYPE,

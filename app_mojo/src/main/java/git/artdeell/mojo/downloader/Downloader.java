@@ -49,6 +49,7 @@ public class Downloader {
 
     protected void runDownloads(ArrayList<? extends TaskMetadata> downloads) throws IOException, InterruptedException {
         FileUtils.ensureDirectory(sPartFileDir);
+        clearCache(); // remove stale partial downloads that waste storage
         insertMetadata(downloads);
         try {
             performDownloads(downloads);
@@ -269,7 +270,7 @@ public class Downloader {
         File[] files = Downloader.sPartFileDir.listFiles();
         if(files == null) return;
         for(File f : files) {
-            if(f.isDirectory()) return;
+            if(f.isDirectory()) continue;
             if(!f.delete()) throw new IOException("Failed to remove "+f.getName());
         }
     }
