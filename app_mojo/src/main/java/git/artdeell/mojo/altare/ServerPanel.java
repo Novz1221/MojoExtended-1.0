@@ -923,93 +923,80 @@ public final class ServerPanel {
         return api.get(id, "/files/contents?path=" + Uri.encode(path)).getString("content");
     }
 
-    private JSONObject directory(String path) throws Exception {
-        return api.get(id, "/files/directory?path=" + Uri.encode(path));
+    private void logs() {
+        task(() -> read("/logs/latest.log"), log -> {
+            active = 4;
+            page(name + " • latest.log", this::details);
+            section(host.getString(R.string.srv_log_tail));
+            EditText search = field(host.getString(R.string.srv_search));
+            LinearLayout controls = row();
+            for (String tag : new String[]{"WARN", "ERROR"}) action(controls, tag, () -> search.setText(tag));
+            action(controls, host.getString(R.string.altare_refresh), this::logs);
+            String tail = log.substring(Math.max(0, log.length() - 24000));
+            TextView output = text(tail);
+            output.setTypeface(Typeface.MONOSPACE);
+            output.setTextSize(12);
+            output.setTextIsSelectable(true);
+            output.setBackground(surface(0xff090e16, 14));
+            output.setTextColor(0xffd6e4fa);
+            filter(search, value -> {
+                StringBuilder found = new StringBuilder();
+                for (String line : tail.split("\n")) if (line.toLowerCase(Locale.ROOT).contains(value)) found.append(line).append('\n');
+                output.setText(found.length() == 0 ? host.getString(R.string.srv_empty) : found.toString());
+            });
+        });
     }
 
-    private String child(String folder, String leaf) { return folder.equals("/") ? "/" + leaf : folder + "/" + leaf; }
+    private JSONArray directory(String path) throws Exception {
+        return api.get(id, "/files?path=" + Uri.encode(path)).getJSONArray("items");
+    }
 
-    private boolean validLeaf(String name) {
-        return name.matches("[a-zA-Z0-9._ -]{1,128}") && !name.equals(".") && !name.equals("..");
+    private static String child(String folder, String leaf) { return (folder.equals("/") ? "/" : folder + "/") + leaf; }
+
+    private static boolean validLeaf(String value) {
+        return !value.isEmpty() && !value.equals(".") && !value.equals("..") && !value.matches("(?s).*[\\p{Cntrl}/\\\\].*");
     }
 
     private void requireNew(String path) throws Exception {
-        if (directory(path.substring(0, path.lastIndexOf('/') + 1)).getJSONArray("items")
-                .toString().contains("\"" + path.substring(path.lastIndexOf('/') + 1) + "\"")) throw new AltareApi.Failure(412);
+        int split = path.lastIndexOf('/');
+        JSONArray items = directory(path.substring(0, Math.max(1, split)));
+        String leaf = path.substring(split + 1);
+        for (int i = 0; i < items.length(); i++) {
+            if (leaf.equalsIgnoreCase(items.getJSONObject(i).getString("name"))) throw new AltareApi.Failure(412);
+        }
     }
 
-    private void files(String folder) {
-        active = 2;
-        page(folder, this::details);
-        section(name + "   /   " + folder);
-        text(host.getString(R.string.altare_access));
-        action(body, host.getString(R.string.altare_refresh), () -> files(folder));
-        task(() -> directory(folder), items -> browser(folder, items, false));
-    }
-
-    private void logs() {
-        active = 4;
-        page(host.getString(R.string.altare_log), this::details);
-        section(name + "   /   latest.log");
-        text(host.getString(R.string.srv_log_tail));
-        TextView output = label(host.getString(R.string.altare_load), 13, 0xffd6e4fa);
-        output.setTypeface(Typeface.MONOSPACE);
-        output.setTextIsSelectable(true);
-        output.setBackground(surface(0xff090e16, 14));
-        output.setPadding(dp(12), dp(12), dp(12), dp(12));
-        body.addView(output);
-        Runnable refresh = new Runnable() {
-            public void run() {
-                task(() -> read("/logs/latest.log"), value -> {
-                    String tail = value.length() > 24000 ? value.substring(value.length() - 24000) : value;
-                    output.setText(tail.isEmpty() ? host.getString(R.string.srv_empty) : tail);
-                    scroll.fullScroll(View.FOCUS_DOWN);
-                });
-            }
-        };
-        action(body, host.getString(R.string.altare_refresh), refresh);
-        CheckBox auto = new CheckBox(host);
-        auto.setText(R.string.altare_auto);
-        auto.setTextColor(SUB);
-        auto.setButtonTintList(ColorStateList.valueOf(ACCENT));
-        body.addView(auto);
-        repeat = new Runnable() {
-            public void run() {
-                if (auto.isChecked()) refresh.run();
-                if (dialog.isShowing() && active == 4) body.postDelayed(this, 5000);
-            }
-        };
-        body.post(repeat);
-        refresh.run();
+    private void files(String path) {
+        task(() -> directory(path), items -> {
+            String parent = path.substring(0, Math.max(1, path.lastIndexOf('/')));
+            active = 2;
+            page(name + " • " + path, path.equals("/") ? this::details : () -> files(parent));
+            LinearLayout controls = row();
+            action(controls, host.getString(R.string.srv_new_file), () -> change(path, null, false));
+            action(controls, host.getString(R.string.srv_new_folder), () -> change(path, null, true));
+            action(controls, host.getString(R.string.altare_refresh), () -> files(path));
+            browser(path, items, false);
+        });
     }
 
     private void records(boolean backups) {
-        active = backups ? 5 : 6;
-        page(backups ? host.getString(R.string.srv_backup) : host.getString(R.string.srv_activity), this::details);
-        section(name + "   /   " + (backups ? "Backups" : "Activity"));
-        if (backups) {
-            action(body, host.getString(R.string.srv_create_backup), () -> task(
-                    () -> api.post(id, "/backups", new JSONObject()), ignored -> records(true)));
-        }
-        action(body, host.getString(R.string.altare_refresh), () -> records(backups));
-        task(() -> api.get(id, backups ? "/backups" : "/activity"), result -> {
-            JSONArray items = result.optJSONArray("items");
-            if (items == null || items.length() == 0) { text(host.getString(R.string.srv_empty)); return; }
-            for (int i = 0; i < items.length(); i++) {
+        task(() -> api.get(id, backups ? "/backups" : "/activity").getJSONArray("items"), items -> {
+            active = backups ? 5 : 6;
+            page(host.getString(backups ? R.string.srv_backup : R.string.srv_activity), this::details);
+            section(name);
+            if (backups) action(body, host.getString(R.string.srv_create_backup), () ->
+                    confirm(host.getString(R.string.altare_confirm, host.getString(R.string.srv_create_backup), name), () ->
+                            task(() -> api.post(id, "/backups", new JSONObject().put("name", "Mojo " + System.currentTimeMillis())), result -> records(true))));
+            action(body, host.getString(R.string.altare_refresh), () -> records(backups));
+            if (items.length() == 0) text(host.getString(R.string.srv_empty));
+            for (int i = 0; i < Math.min(100, items.length()); i++) {
                 JSONObject item = items.optJSONObject(i);
                 if (item == null) continue;
-                String label = item.optString("name", item.optString("action", "—"));
-                if (!backups) label += "   ·   " + item.optString("actorUsername", item.optString("apiTokenName", ""));
-                String time = item.optString("createdAt", item.optString("occurredAt", ""));
-                if (time.length() >= 10) label += "\n" + time.substring(0, 10);
-                TextView row = text(label);
-                row.setBackground(surface(CARD, 14));
-                row.setPadding(dp(12), dp(10), dp(12), dp(10));
-                if (!backups) {
-                    String uuid = item.optString("uuid", "");
-                    if (!uuid.isEmpty()) action(body, "Restore  " + label, () -> confirm("Restore backup " + uuid + "?", () ->
-                            task(() -> api.post(id, "/backups/" + Uri.encode(uuid) + "/restore", null), ignored -> message(R.string.altare_queued))));
-                }
+                String value = backups ? item.optString("name") + " • " + item.optString("status") + "\n"
+                        + android.text.format.Formatter.formatFileSize(host, item.optLong("sizeBytes")) + "   " + item.optString("createdAt")
+                        : item.optString("action") + " • " + item.optString("actorUsername") + "\n" + item.optString("occurredAt");
+                text(value).setBackground(surface(CARD, 14));
+                body.addView(new View(host), -1, dp(5));
             }
         });
     }
