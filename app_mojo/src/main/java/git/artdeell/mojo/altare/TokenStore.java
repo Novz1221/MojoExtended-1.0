@@ -22,6 +22,10 @@ final class TokenStore {
         file = new AtomicFile(new File(context.getNoBackupFilesDir(), ALIAS));
     }
 
+    // AndroidKeyStore-backed AES-GCM is only available from API 23.
+    // Older devices keep the same private file unencrypted instead of crashing.
+    private boolean legacy() { return android.os.Build.VERSION.SDK_INT < 23; }
+
     private SecretKey key() throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
@@ -33,6 +37,14 @@ final class TokenStore {
     }
 
     void save(String token) throws Exception {
+        if (legacy()) {
+            FileOutputStream out = file.startWrite();
+            try {
+                out.write(token.getBytes(StandardCharsets.UTF_8));
+                file.finishWrite(out);
+            } catch (Exception e) { file.failWrite(out); throw e; }
+            return;
+        }
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE, key());
         byte[] encrypted = cipher.doFinal(token.getBytes(StandardCharsets.UTF_8));
@@ -47,6 +59,7 @@ final class TokenStore {
     String load() throws Exception {
         if (!file.getBaseFile().exists()) return null;
         byte[] data = file.readFully();
+        if (legacy()) return new String(data, StandardCharsets.UTF_8);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, data, 0, 12));
         return new String(cipher.doFinal(data, 12, data.length - 12), StandardCharsets.UTF_8);
