@@ -33,6 +33,11 @@ import git.artdeell.mojo.Tools;
  */
 public final class VulkanShaderLibs {
     private static final String[] REPO_FOLDERS = {"shaderc", "spvc"};
+    // Fallback when api.github.com is rate-limited or unreachable (60 req/hour per IP).
+    private static final String[] FALLBACK_FILES = {
+            "shaderc/libshaderc.so",
+            "spvc/libspirv-cross-c-shared.so"
+    };
     private static final String MARKER = ".complete";
     private static final long MIN_VALID_SIZE = 10 * 1024;
 
@@ -67,29 +72,13 @@ public final class VulkanShaderLibs {
         String abi = abiFolder();
         if (abi == null) throw new IOException("Arsitektur perangkat tidak didukung");
 
-        // 1) kumpulkan daftar file dari folder repo
+        // 1) Unduh langsung dari raw.githubusercontent.com: tidak terkena kuota api.github.com (60 req/jam/IP).
         List<String[]> items = new ArrayList<>(); // {nama, url}
-        for (String folder : REPO_FOLDERS) {
-            String api = "https://api.github.com/repos/" + BuildConfig.REPO_SLUG + "/contents/"
-                    + folder + "/" + abi + "?ref=" + BuildConfig.REPO_BRANCH;
-            JsonArray listing;
-            try {
-                JsonElement root = JsonParser.parseString(DownloadUtils.downloadString(api));
-                listing = root.getAsJsonArray();
-            } catch (IOException e) {
-                throw e;
-            } catch (Exception e) {
-                throw new IOException("Daftar file " + folder + "/" + abi + " tidak bisa dibaca", e);
-            }
-            int before = items.size();
-            for (JsonElement el : listing) {
-                JsonObject o = el.getAsJsonObject();
-                String name = o.get("name").getAsString();
-                if ("file".equals(o.get("type").getAsString()) && name.endsWith(".so") && !o.get("download_url").isJsonNull()) {
-                    items.add(new String[]{name, o.get("download_url").getAsString()});
-                }
-            }
-            if (items.size() == before) throw new IOException("Folder " + folder + "/" + abi + " di repo tidak berisi file .so");
+        String rawBase = "https://raw.githubusercontent.com/" + BuildConfig.REPO_SLUG
+                + "/" + BuildConfig.REPO_BRANCH + "/";
+        for (String entry : FALLBACK_FILES) {
+            String path = entry.replace("/", "/" + abi + "/");
+            items.add(new String[]{new File(entry).getName(), rawBase + path});
         }
 
         // 2) unduh ke folder sementara, lalu ganti folder tujuan
