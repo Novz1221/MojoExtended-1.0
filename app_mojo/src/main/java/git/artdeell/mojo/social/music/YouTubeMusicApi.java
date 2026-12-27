@@ -6,6 +6,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -15,6 +16,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Pattern;
 
 /**
@@ -316,27 +323,37 @@ public final class YouTubeMusicApi {
     public static void fetchAudio(android.content.Context ctx, String videoId, java.io.File target,
                                   StageCallback stage) throws IOException {
         StringBuilder reasons = new StringBuilder();
-        // Tahap 1: mesin Muzza (innertubex). Kalau unduhan ditolak (403 dsb), klien itu dilewati lalu
-        // konfigurasi cipher dimuat ulang dan klien berikutnya dicoba, seperti InnerTubeXPlayer di Muzza.
-        for (int attempt = 0; attempt < 3; attempt++) {
-            InnerTubeBridge.Resolved r = null;
-            try {
+        // Tahap 1: mesin Muzza (innertubex) dibatasi 25 detik total. Kalau mandek atau ditolak,
+        // langsung lanjut ke klien VR/iOS yang lebih stabil daripada mengulang Muzza berulang kali.
+        ExecutorService muzzaPool = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> muzza = muzzaPool.submit(() -> {
                 if (stage != null) stage.onStage("Mengambil tautan lagu (Muzza)…");
-                r = InnerTubeBridge.resolve(ctx, videoId);
+                InnerTubeBridge.Resolved r = InnerTubeBridge.resolve(ctx, videoId);
                 if (stage != null) stage.onStage("Mengunduh lagu (" + r.client + ")…");
                 String ua = r.headers.get("User-Agent");
                 if (ua == null) ua = r.headers.get("user-agent");
                 Stream ms = new Stream(r.url, ua != null ? ua : WEB_UA, r.length, r.headers, r.useChunks ? r.chunkBytes : 0);
                 download(ms, target);
+            });
+            try {
+                muzza.get(25, TimeUnit.SECONDS);
                 return;
-            } catch (Throwable e) {
-                String m = e.getMessage();
-                reasons.append("Muzza").append(attempt + 1).append(": ")
-                        .append(m != null ? m : e.getClass().getSimpleName()).append(". ");
-                if (r == null) break; // tidak ada stream sama sekali, mengulang tidak membantu
-                InnerTubeBridge.markClientFailed(videoId, r.client);
-                InnerTubeBridge.refreshAfterRejection(ctx);
+            } catch (TimeoutException timeout) {
+                muzza.cancel(true);
+                reasons.append("Muzza: waktu habis 25 dtk. ");
+            } catch (ExecutionException failed) {
+                Throwable cause = failed.getCause();
+                reasons.append("Muzza: ")
+                        .append(cause != null && cause.getMessage() != null ? cause.getMessage() : cause != null ? cause.getClass().getSimpleName() : "gagal")
+                        .append(". ");
             }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Pemutaran dibatalkan");
+        } finally {
+            muzzaPool.shutdownNow();
+            new java.io.File(target.getPath() + ".part").delete();
         }
         String visitorPot = null, videoPot = null;
         try {
@@ -473,6 +490,7 @@ public final class YouTubeMusicApi {
             byte[] buf = new byte[16384];
             int fails = 0; // percobaan beruntun tanpa kemajuan
             while (total <= 0 || pos < total) {
+                if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("unduhan dibatalkan");
                 long end = pos + chunk - 1;
                 if (total > 0 && end >= total) end = total - 1;
                 int mode = fails % 3; // 0 = header saja (cara Muzza), 1 = URL + header, 2 = URL saja

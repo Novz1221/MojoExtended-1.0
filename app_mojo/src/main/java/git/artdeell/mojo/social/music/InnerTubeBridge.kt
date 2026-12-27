@@ -29,6 +29,7 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 
 /**
@@ -134,31 +135,33 @@ object InnerTubeBridge {
         excluded: Set<String>,
         sabr: Boolean,
     ): Resolved = runBlocking {
-        val app = ctx.applicationContext
-        val b = bundleFor(app)
-        val hints = ContentHints().withStreamCapabilities(
-            allowHls = false,
-            allowSabr = sabr,
-            allowBoundedRange = true,
-        )
-        val stream = requireNotNull(
-            b.extractor.extract(
-                videoId = videoId,
-                hints = hints,
-                excludedClients = excluded,
-                audioQuality = AudioQuality.AUTO,
-                clientPlaybackNonce = generateClientPlaybackNonce(),
-            ),
-        ) { "innertubex tidak mengembalikan stream" }
-        check(stream.sabrBootstrap == null) { "stream SABR belum didukung" }
-        Resolved(
-            url = stream.audioUrl,
-            headers = stream.headers,
-            length = stream.contentLengthBytes ?: 0L,
-            chunkBytes = stream.rangeChunkSizeBytes,
-            useChunks = stream.useRangeChunks,
-            client = "${stream.clientName}",
-        )
+        withTimeout(18_000L) {
+            val app = ctx.applicationContext
+            val b = bundleFor(app)
+            val hints = ContentHints().withStreamCapabilities(
+                allowHls = false,
+                allowSabr = sabr,
+                allowBoundedRange = true,
+            )
+            val stream = requireNotNull(
+                b.extractor.extract(
+                    videoId = videoId,
+                    hints = hints,
+                    excludedClients = excluded,
+                    audioQuality = AudioQuality.AUTO,
+                    clientPlaybackNonce = generateClientPlaybackNonce(),
+                ),
+            ) { "innertubex tidak mengembalikan stream" }
+            check(stream.sabrBootstrap == null) { "stream SABR belum didukung" }
+            Resolved(
+                url = stream.audioUrl,
+                headers = stream.headers,
+                length = stream.contentLengthBytes ?: 0L,
+                chunkBytes = stream.rangeChunkSizeBytes,
+                useChunks = stream.useRangeChunks,
+                client = "${stream.clientName}",
+            )
+        }
     }
 
     private fun bundleFor(app: Context): Bundle {
