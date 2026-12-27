@@ -1,4 +1,5 @@
 <resources>
+    <string name="aternos_monitor">Simpan dan pantau</string>
     <string name="aternos_address">Masukkan alamat Java dan port dari menu Connect. Port standar: 25565. Jika gagal, coba DynIP beserta port. DynIP berubah setiap kali server dinyalakan.</string>
     <string name="aternos_remove">Hapus %1$s dari daftar di perangkat ini?</string>
     <string name="aternos_panel">Tautan membuka panel resmi di browser. Pastikan server yang dipilih di sana sudah benar sebelum melakukan perubahan.</string>

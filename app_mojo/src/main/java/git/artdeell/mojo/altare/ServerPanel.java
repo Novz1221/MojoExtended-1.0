@@ -658,7 +658,7 @@ public final class ServerPanel {
         EditText input = field("example.aternos.me:25565");
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         text(host.getString(R.string.aternos_address));
-        tone(action(body, host.getString(R.string.srv_quick), () -> {
+        tone(action(body, host.getString(R.string.aternos_monitor), () -> {
             String address = input.getText().toString().trim().toLowerCase(Locale.ROOT);
             if (!address.contains(":")) address += ":25565";
             if (!validAddress(address) || !address.matches("[a-z0-9][a-z0-9-]{0,62}\\.aternos\\.(me|host):[0-9]+")) {
