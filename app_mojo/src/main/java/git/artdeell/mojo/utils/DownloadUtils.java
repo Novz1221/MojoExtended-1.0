@@ -10,6 +10,7 @@ import java.nio.charset.*;
 
 
 import git.artdeell.mojo.Tools;
+import git.artdeell.mojo.downloader.GitHubTls;
 import git.artdeell.mojo.downloader.VerificationException;
 
 import org.apache.commons.io.*;
@@ -27,6 +28,7 @@ public class DownloadUtils {
         try {
             // System.out.println("Connecting: " + url.toString());
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            GitHubTls.configure(conn);
             conn.setRequestProperty("User-Agent", USER_AGENT);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(30000);
@@ -70,19 +72,23 @@ public class DownloadUtils {
         FileUtils.ensureParentDirectory(outputFile);
 
         HttpURLConnection conn = (HttpURLConnection) new URL(urlInput).openConnection();
-        InputStream readStr = conn.getInputStream();
-        try (FileOutputStream fos = new FileOutputStream(outputFile)) {
-            int current;
-            int overall = 0;
-            int length = conn.getContentLength();
-
-            if (buffer == null) buffer = new byte[65535];
-
-            while ((current = readStr.read(buffer)) != -1) {
-                overall += current;
-                fos.write(buffer, 0, current);
-                monitor.updateProgress(overall, length);
+        try {
+            GitHubTls.configure(conn);
+            conn.setConnectTimeout(15000);
+            conn.setReadTimeout(60000);
+            conn.setRequestProperty("User-Agent", USER_AGENT);
+            try (InputStream readStr = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(outputFile)) {
+                int current;
+                int overall = 0;
+                int length = conn.getContentLength();
+                if (buffer == null) buffer = new byte[65535];
+                while ((current = readStr.read(buffer)) != -1) {
+                    overall += current;
+                    fos.write(buffer, 0, current);
+                    monitor.updateProgress(overall, length);
+                }
             }
+        } finally {
             conn.disconnect();
         }
 
