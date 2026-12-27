@@ -38,9 +38,10 @@ public final class ServerPanel {
     private final TextView heading;
     private final Button previous;
     private final ProgressBar progress;
-    private static final int BACKGROUND = 0xfff4f5fa, CARD = 0xffffffff, ACCENT = 0xff234ff2,
-            TEXT = 0xff161b2a, SUB = 0xff535e72, BLUE = 0xff2546bd, RED = 0xffa32a3c;
-    private final LinearLayout navigation, main;
+    private static final int BACKGROUND = 0xff160e19, CARD = 0xff34143f, ACCENT = 0xffd498ff,
+            TEXT = 0xffffebff, SUB = 0xffd7bedb, BLUE = 0xffedbfff, RED = 0xff51051c,
+            CORAL = 0xffff9fa6, RAIL = 0xff290d32, SELECTED = 0xff632979;
+    private final LinearLayout navigation, main, workspace;
     private final ScrollView sidebar;
     private final HorizontalScrollView tabs;
     private boolean wide;
@@ -64,15 +65,17 @@ public final class ServerPanel {
     public ServerPanel(Activity activity) {
         host = activity;
         store = new TokenStore(host);
-        dialog = new Dialog(host, android.R.style.Theme_Material_Light_NoActionBar);
+        dialog = new Dialog(host, android.R.style.Theme_Material_NoActionBar);
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout root = new LinearLayout(host);
         root.setBackgroundColor(BACKGROUND);
         sidebar = new ScrollView(host);
-        sidebar.setBackgroundColor(0xffeaedf6);
+        sidebar.setBackground(surface(RAIL, 28));
         navigation = column();
         tabs = new HorizontalScrollView(host);
         tabs.setHorizontalScrollBarEnabled(false);
+        tabs.setBackground(surface(CARD, 32));
+        tabs.setClipToOutline(true);
         main = column();
         root.addView(sidebar, dp(154), -1);
         root.addView(main, new LinearLayout.LayoutParams(0, -1, 1));
@@ -91,12 +94,13 @@ public final class ServerPanel {
         previous.setTextSize(26);
         previous.setContentDescription(host.getString(R.string.altare_back));
         header.addView(previous, dp(48), dp(48));
-        heading = label("", 19, TEXT);
-        heading.setTypeface(Typeface.DEFAULT_BOLD);
+        heading = label("", 22, TEXT);
+        heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         heading.setSingleLine();
         heading.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         Button close = button("×", dialog::dismiss);
+        tone(close, CORAL, RED);
         close.setOnClickListener(v -> dialog.dismiss());
         close.setContentDescription(host.getString(R.string.srv_close));
         close.setTextSize(22);
@@ -106,17 +110,37 @@ public final class ServerPanel {
         progress.setIndeterminateTintList(ColorStateList.valueOf(ACCENT));
         progress.setVisibility(View.INVISIBLE);
         main.addView(progress, -1, dp(3));
-        main.addView(tabs, -1, -2);
         status = label("", 14, BLUE);
         main.addView(status);
         scroll = new ScrollView(host);
+        workspace = new LinearLayout(host) {
+            @Override protected void onMeasure(int width, int height) {
+                int w = MeasureSpec.getSize(width), h = MeasureSpec.getSize(height);
+                boolean split = overlayPreview != null && w >= dp(550) && w > h;
+                setOrientation(split ? HORIZONTAL : VERTICAL);
+                LinearLayout.LayoutParams content = (LinearLayout.LayoutParams) scroll.getLayoutParams();
+                content.width = split ? 0 : -1;
+                content.height = split ? -1 : 0;
+                if (overlayPreview != null) {
+                    LinearLayout.LayoutParams pane = (LinearLayout.LayoutParams) overlayPreview.getLayoutParams();
+                    pane.width = split ? Math.min(dp(360), w * 38 / 100) : -1;
+                    pane.height = split ? -1 : Math.min(dp(196), h * 29 / 100);
+                    pane.setMarginEnd(split ? dp(12) : 0);
+                    pane.bottomMargin = split ? 0 : dp(6);
+                }
+                super.onMeasure(width, height);
+            }
+        };
+        main.addView(workspace, new LinearLayout.LayoutParams(-1, 0, 1));
         body = column();
         scroll.addView(body);
-        main.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        body.setPadding(0, dp(4), 0, dp(12));
+        workspace.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        main.addView(tabs, -1, -2);
         root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> v.post(() -> {
             if (!dialog.isShowing()) return;
             int available = v.getWidth() - v.getPaddingLeft() - v.getPaddingRight();
-            boolean landscape = available >= dp(600) && v.getWidth() > v.getHeight();
+            boolean landscape = available >= dp(520) && v.getWidth() > v.getHeight();
             int rail = Math.max(dp(144), Math.min(dp(208), available / 5));
             if (sidebar.getLayoutParams().width != rail) {
                 sidebar.getLayoutParams().width = rail;
@@ -136,6 +160,8 @@ public final class ServerPanel {
             return true;
         });
         dialog.setOnDismissListener(d -> {
+            if (host instanceof git.artdeell.mojo.game.GameActivity && !host.isFinishing() && !host.isDestroyed())
+                host.setRequestedOrientation(originalOrientation);
             cancelRefresh();
             worker.shutdownNow();
             body.removeAllViews();
@@ -143,15 +169,20 @@ public final class ServerPanel {
         });
     }
 
+    private int originalOrientation;
+
     public void show() {
+        originalOrientation = host.getRequestedOrientation();
+        if (host instanceof git.artdeell.mojo.game.GameActivity)
+            host.setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_USER);
         dialog.show();
         dialog.getWindow().setLayout(-1, -1);
         dialog.getWindow().setStatusBarColor(BACKGROUND);
         dialog.getWindow().setNavigationBarColor(BACKGROUND);
         androidx.core.view.WindowInsetsControllerCompat controller = androidx.core.view.WindowCompat.getInsetsController(
                 dialog.getWindow(), dialog.getWindow().getDecorView());
-        controller.setAppearanceLightStatusBars(true);
-        controller.setAppearanceLightNavigationBars(true);
+        controller.setAppearanceLightStatusBars(false);
+        controller.setAppearanceLightNavigationBars(false);
         dialog.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         login();
@@ -172,12 +203,12 @@ public final class ServerPanel {
         sidebar.setVisibility(wide ? View.VISIBLE : View.GONE);
         tabs.setVisibility(!wide && server ? View.VISIBLE : View.GONE);
         navigation.setOrientation(wide ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
-        navigation.setPadding(dp(5), wide ? dp(8) : 0, dp(5), 0);
+        navigation.setPadding(dp(6), wide ? dp(12) : dp(5), dp(6), dp(5));
         if (wide) {
             sidebar.addView(navigation, -1, -2);
             TextView logo = label("Mojo", 20, TEXT);
             logo.setTypeface(Typeface.DEFAULT_BOLD);
-            logo.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_server_stack, 0, 0, 0);
+            logo.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_altare_bloom, 0, 0, 0);
             logo.setCompoundDrawableTintList(ColorStateList.valueOf(ACCENT));
             logo.setCompoundDrawablePadding(dp(9));
             navigation.addView(logo);
@@ -191,7 +222,7 @@ public final class ServerPanel {
         nav(0, "Server", R.drawable.ic_server_stack, this::list, true);
         if (!server) return;
         nav(1, host.getString(R.string.srv_overview), R.drawable.ic_m3_home, this::details, true);
-        nav(7, "Overlay", R.drawable.ic_m3_bulb, this::overlay, true);
+        nav(7, "Overlay", R.drawable.ic_m3_paint, this::overlay, true);
         nav(2, host.getString(R.string.altare_files), R.drawable.ic_px_folder, () -> files("/"), api.can("files"));
         nav(3, host.getString(R.string.srv_plugin), R.drawable.ic_m3_mod, this::plugins, api.can("files"));
         nav(4, "Log", R.drawable.ic_px_sharelog, this::logs, api.can("files"));
@@ -201,19 +232,31 @@ public final class ServerPanel {
 
     private void nav(int index, String title, int icon, Runnable click, boolean enabled) {
         boolean current = index == active;
-        int color = current ? ACCENT : TEXT;
-        Button item = tone(button(title, click), current ? 0xffdae3ff : 0x00000000, color);
+        int color = current ? CARD : TEXT;
+        if (!wide && !current) {
+            ImageButton shortcut = new ImageButton(host);
+            shortcut.setImageResource(icon);
+            shortcut.setImageTintList(ColorStateList.valueOf(enabled ? TEXT : 0xff937d99));
+            shortcut.setContentDescription(title);
+            shortcut.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33ffffff), surface(0x00000000, 24), null));
+            shortcut.setEnabled(enabled);
+            shortcut.setOnClickListener(v -> { if (!busy) click.run(); });
+            if (Build.VERSION.SDK_INT >= 26) shortcut.setTooltipText(title);
+            navigation.addView(shortcut, dp(48), dp(48));
+            return;
+        }
+        Button item = tone(button(title, click), current ? ACCENT : 0x00000000, color);
+        item.setContentDescription(title);
+        if (Build.VERSION.SDK_INT >= 26) item.setTooltipText(title);
         item.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         item.setTextSize(14);
         item.setEnabled(enabled);
         item.setSelected(current);
-        if (wide) {
-            Drawable glyph = androidx.core.content.ContextCompat.getDrawable(host, icon).mutate();
-            glyph.setBounds(0, 0, dp(18), dp(18));
-            glyph.setTint(enabled ? color : SUB);
-            item.setCompoundDrawablesRelative(glyph, null, null, null);
-            item.setCompoundDrawablePadding(dp(8));
-        }
+        Drawable glyph = androidx.core.content.ContextCompat.getDrawable(host, icon).mutate();
+        glyph.setBounds(0, 0, dp(18), dp(18));
+        glyph.setTint(enabled ? color : SUB);
+        item.setCompoundDrawablesRelative(glyph, null, null, null);
+        item.setCompoundDrawablePadding(dp(8));
         navigation.addView(item, wide ? -1 : -2, -2);
         if (current) item.post(() -> {
             if (item.getParent() != navigation) return;
@@ -225,7 +268,7 @@ public final class ServerPanel {
     private void page(String title, Runnable parent) {
         cancelRefresh();
         if (overlayPreview != null) {
-            main.removeView(overlayPreview);
+            workspace.removeView(overlayPreview);
             overlayPreview = null;
         }
         int current = ++generation;
@@ -277,9 +320,9 @@ public final class ServerPanel {
     }
 
     private void section(String title) {
-        TextView view = label(title.toUpperCase(Locale.ROOT), 12, SUB);
+        TextView view = label(title, 16, BLUE);
         view.setTypeface(Typeface.DEFAULT_BOLD);
-        view.setLetterSpacing(.09f);
+        view.setLetterSpacing(.01f);
         view.setPadding(dp(6), dp(16), dp(6), dp(6));
         body.addView(view);
     }
@@ -292,8 +335,8 @@ public final class ServerPanel {
         input.setHintTextColor(SUB);
         input.setTextSize(15);
         input.setMinHeight(dp(50));
-        GradientDrawable background = surface(CARD, 12);
-        background.setStroke(dp(1), 0xffd8deeb);
+        GradientDrawable background = surface(CARD, 20);
+        background.setStroke(dp(1), 0xff724c80);
         input.setBackground(background);
         input.setPadding(dp(14), dp(10), dp(14), dp(10));
         input.setSaveEnabled(false);
@@ -336,8 +379,9 @@ public final class ServerPanel {
     }
 
     private Button tone(Button button, int color, int foreground) {
-        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22234ff2), surface(color, 11), null));
-        button.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}}, new int[]{0xff8292a6, foreground}));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(0x30edbfff), surface(color, 26), null));
+        button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        button.setTextColor(new ColorStateList(new int[][]{{-android.R.attr.state_enabled}, {}}, new int[]{0xffa28aa9, foreground}));
         return button;
     }
 
@@ -523,7 +567,7 @@ public final class ServerPanel {
             });
             star.setContentDescription(host.getString(R.string.srv_fav) + " " + label);
             star.setTextSize(22);
-            line.addView(tone(star, BACKGROUND, pinned ? 0xffac6600 : SUB), dp(48), dp(52));
+            line.addView(tone(star, BACKGROUND, pinned ? 0xffffdb86 : SUB), dp(48), dp(52));
         }
         filter(query, value -> {
             for (int i = 0; i < cards.getChildCount(); i++) {
@@ -554,8 +598,8 @@ public final class ServerPanel {
                 Button control = action(controls, label, () -> confirm(host.getString(R.string.altare_confirm, label, name), () ->
                         task(() -> api.post(id, "/power", new JSONObject().put("signal", signal)), result ->
                                 message(result.optBoolean("queued") ? R.string.altare_queued : R.string.altare_sent))));
-                if (signal.equals("start")) tone(control, 0xffd4f5e9, 0xff076444);
-                if (signal.equals("stop")) tone(control, 0xffffe3e6, RED);
+                if (signal.equals("start")) tone(control, ACCENT, CARD);
+                if (signal.equals("stop")) tone(control, CORAL, RED);
                 control.setEnabled(api.can("power"));
             }
             section(host.getString(R.string.altare_limits) + (region.isEmpty() ? "" : "  ·  " + region));
@@ -577,14 +621,16 @@ public final class ServerPanel {
         s.server = id;
         FrameLayout preview = new FrameLayout(host);
         overlayPreview = preview;
-        GradientDrawable scene = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xff5174b5, 0xff98cfe3, 0xff568a76, 0xff284f47});
-        scene.setCornerRadius(dp(15));
+        GradientDrawable scene = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xff763694, 0xffad67db, 0xff88416e});
+        scene.setCornerRadius(dp(26));
         preview.setBackground(scene);
-        // Share the space below navigation with the scrolling controls, also in landscape.
-        main.addView(preview, main.indexOfChild(scroll), new LinearLayout.LayoutParams(-1, 0, .38f));
-        TextView cross = label("+", 22, CARD);
-        preview.addView(cross, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        preview.setClipToOutline(true);
+        workspace.addView(preview, 0, new LinearLayout.LayoutParams(-1, dp(160)));
+        ImageView bloom = new ImageView(host);
+        bloom.setImageResource(R.drawable.ic_altare_bloom);
+        bloom.setImageTintList(ColorStateList.valueOf(0x77ffe1ff));
+        preview.addView(bloom, new FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER));
         section(host.getString(R.string.hud_preview));
         TextView sample = new TextView(host);
         preview.addView(sample);
@@ -600,7 +646,7 @@ public final class ServerPanel {
             sample.setVisibility(sample.length() == 0 ? View.GONE : View.VISIBLE);
         };
         preview.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (b - t != ob - ot) refresh.run();
+            if (b - t != ob - ot || r - l != or - ol) refresh.run();
         });
         refresh.run();
         LinearLayout master = row();
@@ -666,15 +712,15 @@ public final class ServerPanel {
         toggle.setTextColor(TEXT);
         toggle.setTextSize(14);
         int[][] states = {{android.R.attr.state_checked}, {}};
-        toggle.setTrackTintList(new ColorStateList(states, new int[]{0xffaec9ff, 0xffd3d8e2}));
-        toggle.setThumbTintList(new ColorStateList(states, new int[]{0xff185abc, 0xff646e7d}));
+        toggle.setTrackTintList(new ColorStateList(states, new int[]{ACCENT, 0xff806288}));
+        toggle.setThumbTintList(new ColorStateList(states, new int[]{CARD, TEXT}));
         toggle.setSwitchPadding(dp(6));
-        toggle.setBackground(surface(checked ? 0xffe0ecff : CARD, 18));
+        toggle.setBackground(surface(checked ? SELECTED : CARD, 22));
         toggle.setPadding(dp(10), dp(6), dp(10), dp(6));
         toggle.setMinHeight(dp(48));
         toggle.setChecked(checked);
         toggle.setOnCheckedChangeListener((view, value) -> {
-            view.setBackground(surface(value ? 0xffe0ecff : CARD, 18));
+            view.setBackground(surface(value ? SELECTED : CARD, 22));
             change.accept(value);
         });
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
@@ -684,11 +730,41 @@ public final class ServerPanel {
 
     private void overlaySlider(int title, int min, int max, int step, int initial, String unit, Consumer<Integer> change) {
         TextView caption = text("");
-        SeekBar slider = new SeekBar(host);
+        SeekBar slider = new SeekBar(host) {
+            final android.graphics.Paint pen = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            final android.graphics.Path track = new android.graphics.Path();
+
+            @Override protected synchronized void onDraw(android.graphics.Canvas canvas) {
+                float start = getPaddingLeft(), end = getWidth() - getPaddingRight();
+                float middle = getHeight() / 2f;
+                float x = start + (end - start) * getProgress() / Math.max(1f, getMax());
+                canvas.save();
+                if (getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) canvas.scale(-1, 1, getWidth() / 2f, middle);
+                pen.setStyle(android.graphics.Paint.Style.STROKE);
+                pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                pen.setStrokeWidth(dp(5));
+                pen.setColor(SELECTED);
+                if (x + dp(8) < end) canvas.drawLine(x + dp(8), middle, end, middle, pen);
+                pen.setColor(ACCENT);
+                track.rewind();
+                track.moveTo(start, middle);
+                for (float i = start; i < x - dp(8); i += Math.max(1, dp(1))) {
+                    float wave = title == R.string.hud_interval ? (float) Math.sin((i - start) * Math.PI / dp(11)) * dp(3) : 0;
+                    track.lineTo(i, middle + wave);
+                }
+                canvas.drawPath(track, pen);
+                canvas.restore();
+                super.onDraw(canvas);
+            }
+        };
         slider.setMax((max - min) / step);
         slider.setProgress((initial - min) / step);
-        slider.setProgressTintList(ColorStateList.valueOf(ACCENT));
-        slider.setThumbTintList(ColorStateList.valueOf(ACCENT));
+        slider.setProgressDrawable(new ColorDrawable(android.graphics.Color.TRANSPARENT));
+        slider.setPadding(dp(16), 0, dp(16), 0);
+        GradientDrawable handle = surface(BLUE, 3);
+        handle.setSize(dp(5), dp(30));
+        slider.setThumb(handle);
+        slider.setThumbTintList(ColorStateList.valueOf(BLUE));
         Consumer<Integer> display = value -> {
             caption.setText(host.getString(title) + "  ·  " + value + " " + unit);
             slider.setContentDescription(caption.getText());
@@ -745,14 +821,14 @@ public final class ServerPanel {
         state.setPadding(dp(12), dp(6), dp(12), dp(6));
         state.setMaxLines(4);
         state.setEllipsize(TextUtils.TruncateAt.END);
-        state.setBackground(surface(0xffffc464, 13));
+        state.setBackground(surface(0xffe4fba4, 24));
         StatusChart online = new StatusChart(host, samples, true, CARD);
         StatusChart latency = new StatusChart(host, samples, false, CARD);
         int chartHeight = dp(Math.round(98 * Math.min(1.45f, Math.max(1f, host.getResources().getConfiguration().fontScale))));
         for (StatusChart chart : new StatusChart[]{online, latency}) {
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, chartHeight, 1);
             params.setMargins(dp(3), dp(3), dp(3), dp(3));
-            chart.setBackground(surface(chart == online ? ACCENT : 0xffbc4138, 13));
+            chart.setBackground(surface(chart == online ? ACCENT : CORAL, 24));
             graphs.addView(chart, params);
         }
         LinearLayout stateRow = row();
@@ -946,7 +1022,7 @@ public final class ServerPanel {
                     if (plugins) {
                         String status = host.getString(disabled ? R.string.srv_filter_disabled : R.string.srv_filter_enabled);
                         String icon = pluginIcons().getString(iconKey(leaf), "");
-                        pluginCard(rows, icon, leaf, status + "  ·  " + info, "", disabled ? SUB : 0xff076444, options);
+                        pluginCard(rows, icon, leaf, status + "  ·  " + info, "", disabled ? SUB : 0xffa8f4be, options);
                         continue;
                     }
                     LinearLayout line = new LinearLayout(host);
@@ -1017,7 +1093,7 @@ public final class ServerPanel {
                 task(() -> api.post(id, "/files/delete", new JSONObject().put("paths", new JSONArray().put(path))), ignored -> {
                     if (folder.equals("/plugins")) pluginIcons().edit().remove(iconKey(path.substring(path.lastIndexOf('/') + 1))).apply();
                     reload.run();
-                }))), 0xffffe3e6, RED);
+                }))), CORAL, RED);
     }
 
     private void move(String path, String target, Runnable reload) {
@@ -1071,12 +1147,12 @@ public final class ServerPanel {
         LinearLayout card = new LinearLayout(host);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(12), dp(12), dp(12), dp(12));
-        card.setBackground(new RippleDrawable(ColorStateList.valueOf(0x22234ff2), surface(CARD, 15), null));
+        card.setBackground(new RippleDrawable(ColorStateList.valueOf(0x30edbfff), surface(CARD, 24), null));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.setMargins(dp(3), dp(4), dp(3), dp(4));
         parent.addView(card, params);
         ImageView logo = new ImageView(host);
-        logo.setBackground(surface(BLUE, 11));
+        logo.setBackground(surface(SELECTED, 16));
         logo.setClipToOutline(true);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         card.addView(logo, dp(48), dp(48));
