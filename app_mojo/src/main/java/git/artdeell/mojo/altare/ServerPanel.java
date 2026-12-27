@@ -739,6 +739,8 @@ public final class ServerPanel {
         overlaySlider(R.string.hud_size, 9, 28, 1, s.size, "sp", value -> { s.size = value; refresh.run(); });
         overlaySlider(R.string.hud_opacity, 0, 100, 5, s.opacity, "%", value -> { s.opacity = value; refresh.run(); });
         overlaySlider(R.string.hud_interval, 3000, 30000, 1000, s.interval, "ms", value -> s.interval = value);
+        TextView diagnostics = text("");
+        action(body, "Cek MojoMonitor", () -> task(() -> new ServerOverlay.Monitor(host).diagnose(id), diagnostics::setText));
         text(host.getString(R.string.hud_info));
         tone(action(body, host.getString(R.string.global_save), () -> {
             if (s.enabled && !(s.state || s.memory || s.tps || s.ping)) { message(R.string.hud_choose); return; }

@@ -106,11 +106,9 @@ public final class ServerOverlay {
     private final TextView hud;
     private final Handler main = new Handler(Looper.getMainLooper());
     private Settings settings;
-    private final TokenStore store;
 
     public ServerOverlay(FrameLayout parent) {
         this.parent = parent;
-        store = new TokenStore(parent.getContext());
         hud = new TextView(parent.getContext());
         hud.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
@@ -129,7 +127,7 @@ public final class ServerOverlay {
         s.style(hud, false);
         parent.addView(hud);
         hud.setText(s.format(parent.getContext(), -1, -1, -1, -1));
-        sampleServer(s, new Monitor());
+        sampleServer(s, new Monitor(parent.getContext()));
     }
 
     private void sampleServer(Settings s, Monitor monitor) {
@@ -152,29 +150,53 @@ public final class ServerOverlay {
         });
     }
 
-    private final class Monitor {
+    static final class Monitor {
+        private final Context context;
         private AltareApi client;
         private long retryAfter;
+
+        Monitor(Context context) { this.context = context; }
 
         JSONObject read(String server) {
             if (android.os.SystemClock.elapsedRealtime() < retryAfter) return null;
             try {
                 if (client == null) {
-                    String token = store.load();
-                    if (token == null) throw new IOException();
+                    String token = new TokenStore(context).load();
+                    if (token == null) throw new IOException("no_token");
                     AltareApi candidate = new AltareApi(token);
                     candidate.connect();
-                    if (!candidate.can("files")) throw new IOException();
+                    if (!candidate.can("files")) throw new IOException("no_files_scope");
                     client = candidate;
                 }
                 String path = android.net.Uri.encode("/plugins/MojoMonitor/stats.json");
                 JSONObject data = new JSONObject(client.get(server, "/files/contents?path=" + path).getString("content"));
-                long age = System.currentTimeMillis() - data.getLong("timestamp");
-                return age >= -5000 && age <= 15000 ? data : null;
+                long age = System.currentTimeMillis() - data.optLong("timestamp", -1);
+                return age >= -60000 && age <= 60000 ? data : null;
             } catch (Exception unavailable) {
                 if (unavailable instanceof AltareApi.Failure failure && failure.code == 401) client = null;
-                retryAfter = android.os.SystemClock.elapsedRealtime() + 60000;
+                // Retry on the next refresh; a temporary 404 or network drop must not disable metrics for a minute.
+                retryAfter = android.os.SystemClock.elapsedRealtime() + 3000;
                 return null;
+            }
+        }
+
+        public String diagnose(String server) {
+            try {
+                String token = new TokenStore(context).load();
+                if (token == null) return "Token Altare belum diingat. Aktifkan Ingat token lalu hubungkan ulang.";
+                AltareApi candidate = new AltareApi(token);
+                candidate.connect();
+                if (!candidate.can("files")) return "Token tidak memiliki izin servers:files.";
+                client = candidate;
+                String path = android.net.Uri.encode("/plugins/MojoMonitor/stats.json");
+                JSONObject data = new JSONObject(candidate.get(server, "/files/contents?path=" + path).getString("content"));
+                long age = System.currentTimeMillis() - data.optLong("timestamp", -1);
+                if (age < -60000 || age > 60000) return "stats.json terlalu lama. Restart server.";
+                return "MojoMonitor terdeteksi · TPS " + data.optDouble("tps") + " · RAM bebas " + data.optLong("freeMiB") + " MiB";
+            } catch (Exception failure) {
+                if (failure instanceof AltareApi.Failure api && api.code == 404)
+                    return "MojoMonitor/stats.json belum ada. Pastikan plugin aktif dan server sudah restart.";
+                return "Gagal membaca MojoMonitor: " + failure.getMessage();
             }
         }
     }
