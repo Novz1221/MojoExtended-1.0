@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish APKs to the 1.0.1 release
+        description: Publish ARM64 and ARM32 APKs to the 1.1.0 release
         type: boolean
         default: true
 
@@ -102,6 +102,8 @@ jobs:
       - name: Build Release .apk (No runtime)
         run: |
           gradle :app_mojo:assembleNoruntimeFastRelease
+          jq -e '.elements | length == 2 and all(.[]; .versionName == "1.1.0-noruntime")' \
+            app_mojo/build/outputs/apk/noruntime/fastRelease/output-metadata.json
           ls -l app_mojo/build/outputs/apk/noruntime/fastRelease/
           for f in app_mojo/build/outputs/apk/noruntime/fastRelease/*.apk; do
             abi=$(basename "$f" .apk | sed -E 's/^app_mojo-noruntime-//; s/-fastRelease$//')
@@ -152,12 +154,15 @@ jobs:
           path: out/Mojo-Java8-*.apk
           if-no-files-found: error
 
-      - name: Create Mojo Extended 1.0.1 Release
+      - name: Create Mojo Extended 1.1.0 Release
         if: github.event_name == 'workflow_dispatch' && inputs.publish
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: 1.0.1
-          name: Mojo Extended 1.0.1 Release
-          body_path: CHANGELOG-1.0.1.md
+          tag_name: 1.1.0
+          target_commitish: ${{ github.sha }}
+          name: Mojo Extended 1.1.0 Release
+          body_path: CHANGELOG-1.1.0.md
+          make_latest: true
+          fail_on_unmatched_files: true
           files: |
             out/app-release-noruntime-*.apk
