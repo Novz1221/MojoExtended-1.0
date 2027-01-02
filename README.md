@@ -4,7 +4,6 @@
 
 [![Android CI](https://github.com/Novz1221/MojoExtended-1.0/actions/workflows/android.yml/badge.svg?branch=v3_openjdk)](https://github.com/Novz1221/MojoExtended-1.0/actions/workflows/android.yml)
 [![GitHub commit activity](https://img.shields.io/github/commit-activity/m/Novz1221/MojoExtended-1.0)](https://github.com/Novz1221/MojoExtended-1.0/commits/v3_openjdk/)
-[![Discord](https://img.shields.io/discord/1365346109131722753.svg?label=&logo=discord&logoColor=ffffff&color=7389D8&labelColor=6A7EC2)](https://discord.gg/VHdwQFsaGX)
 
 * MojoExtended 1 is a launcher, based on [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher), that allows you to play Minecraft: Java Edition on your Android device!
 
@@ -50,18 +49,15 @@ Checked items are implemented; device compatibility and performance still need v
 - [x] Instance management and mrpack/CurseForge ZIP import
 - [x] Modpack and mod management tools
 - [x] Renderer selection for GL4ES, OpenLTW, and plugins such as MobileGlues
-- [x] Custom MojoExtended launcher icon
 - [x] Minecraft PLAY widget with a saved instance per widget and an instance picker on first launch
 - [x] Screen recording with 25, 30, 45, 60, 90, and 120 FPS options
 - [x] System Vulkan driver selection and experimental PowerVR driver download in Experimental Stuff
 - [x] Upstream SDL bindings, LTW GLES setup, ELF architecture checks, and LWJGL 2 architecture mapping updates
-- [ ] Validate widget setup, direct launch, and receiver crash fix on Android devices
-- [ ] Measure recording performance and audio/video sync across the available FPS options
 - [ ] Validate updated SDL input and renderer compatibility on supported devices
 - [ ] Vintage Story support
 - [ ] Implement common native library standard
 
-Recording uses Android MediaProjection/MediaCodec. The PowerVR option is experimental, and its package metadata reports Vulkan 1.3.363 despite the option's requested Vk1.4 label.
+ The PowerVR option is experimental, and its package metadata reports Vulkan 1.3.363 despite the option's requested Vk1.4 label.
 
 [Recomanded Render](https://github.com/Novz1221/MGVr)
 
