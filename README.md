@@ -63,6 +63,8 @@ Checked items are implemented; device compatibility and performance still need v
 
 [My Other Mod](https://github.com/Novz1221/WebDisplayExtended)
 
+[Ffmpeg Mojo](https://github.com/MojoLauncher/FFmpegPlugin/releases/download/rel/app-release.apk)
+
 ## Known Issues
 - Some physical mice may have very slow mouse speed
 - On Holy GL4ES, large texture atlases may be distorted (resulting in stretched/blocky textures in modpacks)
