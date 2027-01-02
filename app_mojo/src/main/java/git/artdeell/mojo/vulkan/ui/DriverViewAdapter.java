@@ -67,6 +67,8 @@ public class DriverViewAdapter extends PackageAdapter<DriverViewAdapter.DriverVi
     @SuppressLint("NotifyDataSetChanged") //not a problem, given the typical size of the list
     public void setDefault(Driver driver){
         DriverManager.setPreferredDriver(driver);
+        git.artdeell.mojo.prefs.LauncherPreferences.DEFAULT_PREF.edit()
+                .putBoolean("zinkPreferSystemDriver", false).apply();
     }
 
     public class DriverViewHolder extends PackageAdapter.AbstractHolder<DisplayDriver> implements View.OnClickListener {

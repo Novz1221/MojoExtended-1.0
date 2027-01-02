@@ -36,7 +36,7 @@ final class RecordingSession {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Context context;
     private final View game;
-    private final int width, height, dpi, mbps;
+    private final int width, height, dpi, mbps, fps;
     private final Runnable finished;
     final int audio;
     volatile boolean stopping;
@@ -53,11 +53,12 @@ final class RecordingSession {
     private volatile boolean copying, ready;
     private volatile Exception copyError;
 
-    RecordingSession(Context context, View game, DisplayMetrics metrics, int target, int mbps, int audio, Runnable finished) {
+    RecordingSession(Context context, View game, DisplayMetrics metrics, int target, int mbps, int fps, int audio, Runnable finished) {
         this.context = context.getApplicationContext();
         this.game = game;
         this.audio = audio;
         this.mbps = mbps;
+        this.fps = fps;
         this.finished = finished;
         dpi = metrics.densityDpi;
         double scale = target == 0 ? 1 : Math.min(1, (double) target / Math.max(1, metrics.heightPixels));
@@ -102,7 +103,8 @@ final class RecordingSession {
             MediaFormat format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height);
             format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
             format.setInteger(MediaFormat.KEY_BIT_RATE, mbps * 1_000_000);
-            format.setInteger(MediaFormat.KEY_FRAME_RATE, game == null ? 30 : 20);
+            format.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
+            if (Build.VERSION.SDK_INT >= 29) format.setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, (float) fps);
             format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2);
             video = new Track(format);
             input = video.codec.createInputSurface();
@@ -222,7 +224,9 @@ final class RecordingSession {
     }
 
     private void encode() throws IOException {
-        long start = SystemClock.elapsedRealtime(), next = start, deadline = 0;
+        long start = SystemClock.elapsedRealtime(), deadline = 0;
+        long nextFrameNanos = SystemClock.elapsedRealtimeNanos();
+        long frameIntervalNanos = 1_000_000_000L / fps;
         while (!video.ended || (sound != null && !sound.ended)) {
             long now = SystemClock.elapsedRealtime();
             if (copyError != null) throw new IOException(copyError);
@@ -239,10 +243,13 @@ final class RecordingSession {
                     finally { input.unlockCanvasAndPost(canvas); }
                     ready = copying = false;
                 }
-                if (!copying && now >= next) {
+                long nowNanos = SystemClock.elapsedRealtimeNanos();
+                if (!copying && nowNanos >= nextFrameNanos) {
                     copying = true;
                     main.post(this::copyFrame);
-                    next = now + 50;
+                    nextFrameNanos += frameIntervalNanos;
+                    // Skip missed deadlines rather than queueing a burst of stale frames.
+                    if (nextFrameNanos <= nowNanos) nextFrameNanos = nowNanos + frameIntervalNanos;
                 }
             }
             if (sound != null) feedAudio(deadline != 0);

@@ -287,7 +287,7 @@
     <string name="of_dl_progress">Mengunduh %s</string>
     <string name="hint_search_modpack">Cari paket modifikasi</string>
     <string name="preference_vulkan_driver_system_title">Gunakan driver Vulkan sistem</string>
-    <string name="preference_vulkan_driver_system_description">Paksa peluncur untuk menggunakan driver Vulkan sistem daripada Turnip di GPU Adreno. Hanya mempengaruhi Zink dan mod-mod yang menggunakan Vulkan.</string>
+    <string name="preference_vulkan_driver_system_description">Paksa peluncur menggunakan driver Vulkan sistem. Berlaku untuk renderer dan mod yang menggunakan API Vulkan.</string>
     <string name="generic_install">Pasang</string>
     <string name="generic_apply">Terapkan</string>
     <string name="generic_debug">Debug</string>

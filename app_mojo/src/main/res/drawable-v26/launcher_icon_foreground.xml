@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keep the 1024 x 649 logo inside the adaptive icon safe area without stretching. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="25%"
+    android:insetRight="25%"
+    android:insetTop="34.155%"
+    android:insetBottom="34.155%">
+    <bitmap
+        android:src="@mipmap/ic_launcher_foreground"
+        android:gravity="fill"
+        android:filter="true" />
+</inset>

@@ -6,6 +6,7 @@
     <string name="record_mic">Mikrofon</string>
     <string name="record_internal">Audio launcher (perlu izin rekam layar)</string>
     <string name="record_resolution">Resolusi</string>
+    <string name="record_fps">FPS rekaman</string>
     <string name="record_native">Resolusi asli</string>
     <string name="record_rate">Bitrate video: %1$d Mbit/detik</string>
     <string name="record_screen">Layar</string>

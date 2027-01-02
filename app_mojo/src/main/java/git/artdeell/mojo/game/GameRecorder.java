@@ -23,6 +23,14 @@ import git.artdeell.mojo.prefs.LauncherPreferences;
 final class GameRecorder {
     static final int MIC = 1, INTERNAL = 2;
     private static final int[] HEIGHTS = {360, 480, 720, 1080, 0};
+    private static final int[] FRAME_RATES = {25, 30, 45, 60, 90, 120};
+
+    private static int frameRateIndex(int fps) {
+        for (int i = 0; i < FRAME_RATES.length; i++) {
+            if (FRAME_RATES[i] == fps) return i;
+        }
+        return 1; // Default to 30 FPS for missing or invalid preferences.
+    }
     private final GameActivity activity;
     private final ActivityResultLauncher<String> audioPermission;
     private final ActivityResultLauncher<String> storagePermission;
@@ -79,6 +87,9 @@ final class GameRecorder {
                         ? new String[]{off, mic, activity.getString(R.string.record_internal)} : new String[]{off, mic});
                 Spinner resolution = spinner(R.id.record_resolution, prefs.getInt("record_size", 1),
                         "360p", "480p", "720p", "1080p", activity.getString(R.string.record_native));
+                String[] frameRateLabels = new String[FRAME_RATES.length];
+                for (int i = 0; i < FRAME_RATES.length; i++) frameRateLabels[i] = FRAME_RATES[i] + " FPS";
+                Spinner frameRate = spinner(R.id.record_fps, frameRateIndex(prefs.getInt("record_fps", 30)), frameRateLabels);
                 Spinner screen = spinner(R.id.record_screen, prefs.getInt("record_scope", 0),
                         activity.getString(R.string.record_full), activity.getString(R.string.record_game));
                 TextView rate = mDialogContent.findViewById(R.id.record_rate);
@@ -101,6 +112,7 @@ final class GameRecorder {
                     if (session != null) { stop(); return; }
                     int audio = sound.getSelectedItemPosition();
                     prefs.edit().putInt("record_audio", audio).putInt("record_size", resolution.getSelectedItemPosition())
+                            .putInt("record_fps", FRAME_RATES[frameRate.getSelectedItemPosition()])
                             .putInt("record_scope", screen.getSelectedItemPosition()).putInt("record_mbps", slider.getProgress() + 1).apply();
                     pending = true;
                     if (Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT < 29)
@@ -147,7 +159,8 @@ final class GameRecorder {
             metrics.heightPixels = game.getHeight();
         }
         session = new RecordingSession(activity, game, metrics, HEIGHTS[prefs.getInt("record_size", 1)],
-                prefs.getInt("record_mbps", 4), prefs.getInt("record_audio", 0), this::finished);
+                prefs.getInt("record_mbps", 4), FRAME_RATES[frameRateIndex(prefs.getInt("record_fps", 30))],
+                prefs.getInt("record_audio", 0), this::finished);
         if (consent == null) session.start(null);
         else {
             RecordingService.waiting = session;

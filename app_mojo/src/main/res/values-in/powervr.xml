@@ -1,0 +1,7 @@
+<resources>
+    <string name="pvr_driver_info">Driver eksperimental untuk PowerVR Rogue GE8320, DDK 1.13.5776728. Memerlukan Android 10+ dan aplikasi ARM64. Paket melaporkan Vulkan 1.3.363; nama pilihan tidak menjamin dukungan Vulkan 1.4. Unduh dan pilih untuk digunakan saat game berikutnya dijalankan.</string>
+    <string name="pvr_download">Download</string>
+    <string name="pvr_manage">Kelola / impor driver terpasang</string>
+    <string name="pvr_unsupported">Paket ini memerlukan Android 10+ dan aplikasi ARM64. Ditujukan untuk PowerVR Rogue GE8320 dengan DDK 1.13.5776728.</string>
+    <string name="pvr_selected">Driver dipilih. Berlaku saat game berikutnya dijalankan.</string>
+</resources>

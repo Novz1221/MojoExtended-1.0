@@ -18,7 +18,6 @@ import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.SwitchPreferenceCompat;
 
-import git.artdeell.mojo.BuildConfig;
 import git.artdeell.mojo.R;
 import git.artdeell.mojo.Tools;
 
@@ -27,12 +26,6 @@ import git.artdeell.mojo.game.renderer.RendererCache;
 import git.artdeell.mojo.game.renderer.extra.GLESProvider;
 import git.artdeell.mojo.prefs.CustomSeekBarPreference;
 import git.artdeell.mojo.prefs.LauncherPreferences;
-import git.artdeell.mojo.utils.GpuUtils;
-import git.artdeell.mojo.vulkan.DriverInstaller;
-import git.artdeell.mojo.vulkan.DriverManager;
-import git.artdeell.mojo.vulkan.driver.BuiltinDriver;
-import git.artdeell.mojo.vulkan.driver.Driver;
-import git.artdeell.mojo.vulkan.ui.DriverConfigDialog;
 
 /**
  * Fragment for any settings video related
@@ -40,11 +33,6 @@ import git.artdeell.mojo.vulkan.ui.DriverConfigDialog;
 public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment {
     private Boolean hasAngle = null;
 
-    private DriverConfigDialog mDialogScreen;
-    private final ActivityResultLauncher<Object> mInstallDriver =
-            registerForActivityResult(new OpenDocumentWithExtension("zip"), data -> {
-                if(data != null) DriverInstaller.installDriverFromUri(getContext(), data, this::openDriverDialog);
-            });
     private final ActivityResultLauncher<Object> mAddRendererSo =
             registerForActivityResult(new OpenDocumentWithExtension("so"), this::installRenderer);
     private final ActivityResultLauncher<Object> mAddRendererAar =
@@ -134,12 +122,6 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
             return true;
         });
 
-        Preference drivers = requirePreference("manageDrivers");
-        drivers.setOnPreferenceClickListener(pref -> {
-            openDriverDialog();
-            return true;
-        });
-
         requirePreference("addRendererLib").setOnPreferenceClickListener(pref -> {
             Activity activity = getActivity();
             if (activity == null) return true;
@@ -151,12 +133,6 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
                     .show();
             return true;
         });
-        SwitchPreferenceCompat customVk = requirePreference("zinkPreferSystemDriver", SwitchPreferenceCompat.class);
-        boolean gplay = BuildConfig.BUILD_TYPE.equals("gplay");
-        boolean isAdreno = GpuUtils.getGlInfo().isAdreno();
-        boolean hasSupport = DriverManager.isSupportedByDevice();
-        customVk.setVisible(hasSupport && (!gplay || isAdreno));
-        customVk.setChecked(LauncherPreferences.PREF_ZINK_PREFER_SYSTEM_DRIVER);
 
         computeVisibility();
     }
@@ -181,7 +157,6 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
                 .setVisible(LauncherPreferences.PREF_USE_ALTERNATE_SURFACE);
         // Tombol SFPEW hanya relevan untuk renderer MobileGlues
         requirePreference("mgSfpew").setVisible(Renderers.MOBILEGLUES_RENDERER.equals(LauncherPreferences.PREF_RENDERER));
-        updateDriversPref();
     }
 
     private interface DownloadJob { void run(Tools.DownloaderFeedback feedback) throws Exception; }
@@ -291,28 +266,4 @@ public class LauncherPreferenceVideoFragment extends LauncherPreferenceFragment 
         }
     }
 
-    private void openDriverDialog(){
-        if(mDialogScreen == null) {
-            mDialogScreen = new DriverConfigDialog();
-            mDialogScreen.prepare(getContext(), mInstallDriver);
-            mDialogScreen.onDismiss(this::updateDriversPref);
-        }
-        mDialogScreen.show();
-    }
-    private void updateDriversPref(){
-
-        Preference preference = requirePreference("manageDrivers");
-        boolean hasSupport = DriverManager.isSupportedByDevice();
-        boolean gplay = BuildConfig.BUILD_TYPE.equals("gplay");
-        if(LauncherPreferences.PREF_ZINK_PREFER_SYSTEM_DRIVER || gplay || !hasSupport){
-            preference.setVisible(false);
-            return;
-        }
-        Driver driver = DriverManager.getPreferredDriver();
-        if(driver instanceof BuiltinDriver)
-            preference.setSummary(BuiltinDriver.deviceHasDriver() ? R.string.driver_default_name : R.string.driver_config_pref_subtitle);
-        else
-            preference.setSummary(driver.getName());
-        preference.setVisible(true);
-    }
 }

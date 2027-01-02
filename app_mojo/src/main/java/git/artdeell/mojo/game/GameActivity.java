@@ -89,16 +89,6 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     public static TouchCharInput touchCharInput;
     private GameView launcherGLView;
-    private git.artdeell.mojo.altare.ServerOverlay serverOverlay;
-    private git.artdeell.mojo.altare.ServerPanel serverPanel;
-
-    public void reloadServerOverlay() {
-        if (serverOverlay != null && !isFinishing()) serverOverlay.reload();
-    }
-
-    public void clearServerPanel() {
-        serverPanel = null;
-    }
     private final GameRecorder recorder = new GameRecorder(this);
     private final Runnable refreshAfterResume = () -> {
         if (launcherGLView != null && launcherGLView.isAttachedToWindow()) launcherGLView.refreshSize();
@@ -274,8 +264,6 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
                      case 3: openQuickSettings(); break;
                      case 4: openCustomControls(); break;
                      case 5: recorder.show(mControlLayout, launcherGLView.mSurface); break;
-                     case 6: serverPanel = new git.artdeell.mojo.altare.ServerPanel(this);
-                             serverPanel.show(); break;
                 }
                 drawerLayout.closeDrawers();
             };
@@ -419,17 +407,11 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     @Override
     protected void onStart() {
         super.onStart();
-        if (launcherGLView != null) {
-            serverOverlay = new git.artdeell.mojo.altare.ServerOverlay(launcherGLView);
-            serverOverlay.reload();
-        }
         PLATFORM.setVisible(true);
     }
 
     @Override
     protected void onStop() {
-        if (serverOverlay != null) serverOverlay.stop();
-        serverOverlay = null;
         recorder.stop();
         PLATFORM.setVisible(false);
         super.onStop();
@@ -455,7 +437,6 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        if (serverPanel != null) serverPanel.onConfigurationChanged();
 
         if(mGyroControl != null) mGyroControl.updateOrientation();
         // Layout resize is practically guaranteed on a configuration change, and `onConfigurationChanged`
@@ -686,7 +667,6 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         GameService.LocalBinder localBinder = (GameService.LocalBinder) service;
         mServiceBinder = localBinder;
         launcherGLView.start(localBinder.isActive);
-        reloadServerOverlay();
         localBinder.isActive = true;
     }
 

@@ -6,6 +6,7 @@
     <string name="record_mic">Microphone</string>
     <string name="record_internal">Launcher audio (requires screen capture permission)</string>
     <string name="record_resolution">Resolution</string>
+    <string name="record_fps">Recording FPS</string>
     <string name="record_native">Native</string>
     <string name="record_rate">Video bitrate: %1$d Mbit/s</string>
     <string name="record_screen">Screen</string>
