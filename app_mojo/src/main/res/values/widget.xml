@@ -1,0 +1,11 @@
+<resources>
+    <string name="widget_name">Minecraft PLAY</string>
+    <string name="widget_description">Launch a chosen Minecraft version or profile directly from your home screen.</string>
+    <string name="widget_choose">Choose version / profile</string>
+    <string name="widget_play_description">Play Minecraft: %1$s</string>
+    <string name="widget_empty">Create a Minecraft profile in the launcher first, then tap the widget again.</string>
+    <string name="widget_missing">This profile is no longer available. Choose another profile for this widget.</string>
+    <string name="widget_loading">Preparing Minecraft…</string>
+    <string name="widget_save_failed">Could not save this widget. Please try again.</string>
+    <string name="widget_game_running">Minecraft is already running. Return to it using the game notification.</string>
+</resources>

@@ -31,6 +31,7 @@ mod skin;
 mod touch;
 mod gyro;
 mod pacing;
+mod recording;
 pub mod ui;
 
 use std::os::raw::c_int;

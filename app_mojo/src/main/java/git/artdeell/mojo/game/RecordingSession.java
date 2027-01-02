@@ -48,7 +48,8 @@ final class RecordingSession {
     private MediaMuxer muxer;
     private Track video, sound;
     private boolean writing, audioEnded;
-    private long samples;
+    private final RecordingClock clock;
+    private final Runnable requestFrame = this::copyFrame;
     private Bitmap frame;
     private volatile boolean copying, ready;
     private volatile Exception copyError;
@@ -59,6 +60,7 @@ final class RecordingSession {
         this.audio = audio;
         this.mbps = mbps;
         this.fps = fps;
+        clock = new RecordingClock(fps, RATE, audio == GameRecorder.MIC ? 1 : 2);
         this.finished = finished;
         dpi = metrics.densityDpi;
         double scale = target == 0 ? 1 : Math.min(1, (double) target / Math.max(1, metrics.heightPixels));
@@ -199,9 +201,8 @@ final class RecordingSession {
         int bytes = end ? 0 : recorder.read(buffer, buffer.capacity(), AudioRecord.READ_NON_BLOCKING);
         if (bytes < 0) throw new IOException("Audio read: " + bytes);
         if (!end && bytes == 0) return;
-        sound.codec.queueInputBuffer(audioInput, 0, bytes, samples * 1_000_000L / RATE,
+        sound.codec.queueInputBuffer(audioInput, 0, bytes, clock.audioTimestampUs(bytes),
                 end ? MediaCodec.BUFFER_FLAG_END_OF_STREAM : 0);
-        samples += bytes / (audio == GameRecorder.MIC ? 2 : 4);
         audioInput = -1;
         audioEnded = end;
     }
@@ -225,8 +226,7 @@ final class RecordingSession {
 
     private void encode() throws IOException {
         long start = SystemClock.elapsedRealtime(), deadline = 0;
-        long nextFrameNanos = SystemClock.elapsedRealtimeNanos();
-        long frameIntervalNanos = 1_000_000_000L / fps;
+        clock.startVideo(SystemClock.elapsedRealtimeNanos());
         while (!video.ended || (sound != null && !sound.ended)) {
             long now = SystemClock.elapsedRealtime();
             if (copyError != null) throw new IOException(copyError);
@@ -244,16 +244,13 @@ final class RecordingSession {
                     ready = copying = false;
                 }
                 long nowNanos = SystemClock.elapsedRealtimeNanos();
-                if (!copying && nowNanos >= nextFrameNanos) {
+                if (!copying && clock.captureDue(nowNanos)) {
                     copying = true;
-                    main.post(this::copyFrame);
-                    nextFrameNanos += frameIntervalNanos;
-                    // Skip missed deadlines rather than queueing a burst of stale frames.
-                    if (nextFrameNanos <= nowNanos) nextFrameNanos = nowNanos + frameIntervalNanos;
+                    main.post(requestFrame);
                 }
             }
             if (sound != null) feedAudio(deadline != 0);
-            video.drain(5000);
+            video.drain(game != null && deadline == 0 ? clock.pollTimeoutUs(SystemClock.elapsedRealtimeNanos()) : 5000);
             if (sound != null) sound.drain(0);
             if (video.ended || (!writing && video.index >= 0)) SystemClock.sleep(3);
             if (!writing && video.index >= 0 && (sound == null || sound.index >= 0)) {

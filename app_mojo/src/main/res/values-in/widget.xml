@@ -1,0 +1,11 @@
+<resources>
+    <string name="widget_name">Minecraft PLAY</string>
+    <string name="widget_description">Jalankan versi atau profil Minecraft pilihan langsung dari layar utama.</string>
+    <string name="widget_choose">Pilih versi / profil</string>
+    <string name="widget_play_description">Main Minecraft: %1$s</string>
+    <string name="widget_empty">Buat profil Minecraft di launcher dahulu, lalu ketuk widget lagi.</string>
+    <string name="widget_missing">Profil ini sudah tidak tersedia. Pilih profil lain untuk widget ini.</string>
+    <string name="widget_loading">Menyiapkan Minecraft…</string>
+    <string name="widget_save_failed">Gagal menyimpan widget. Silakan coba lagi.</string>
+    <string name="widget_game_running">Minecraft sedang berjalan. Kembali ke game lewat notifikasi Minecraft.</string>
+</resources>

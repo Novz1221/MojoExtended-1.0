@@ -2,6 +2,7 @@ package git.artdeell.mojo;
 
 import android.Manifest;
 import android.app.Activity;
+import android.appwidget.AppWidgetManager;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
@@ -19,12 +20,17 @@ import git.artdeell.mojo.tasks.AsyncAssetManager;
 
 public class TestStorageActivity extends Activity {
     private final int REQUEST_STORAGE_REQUEST_CODE = 1;
+    private static final int REQUEST_WIDGET_CONFIG = 2;
+    private boolean waitingForWidget;
     private AlertDialog mPermissionRequestDialog;
     private boolean mPermsRequired = false;
     private boolean mPermsDialogShown = false;
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        setResult(RESULT_CANCELED);
+        waitingForWidget = savedInstanceState != null && savedInstanceState.getBoolean("waiting_widget", false);
+        if (waitingForWidget) return;
         mPermsDialogShown = false;
         if(Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT < 29 && !isStorageAllowed(this)) {
             mPermsRequired = true;
@@ -96,7 +102,34 @@ public class TestStorageActivity extends Activity {
         AsyncAssetManager.unpackSingleFiles(this);
 
         Intent intent =  new Intent(this, LauncherActivity.class);
+        int widgetId = getIntent().getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID);
+        String action = getIntent().getAction();
+        if (git.artdeell.mojo.widget.MinecraftWidget.isValid(this, widgetId)
+                && (AppWidgetManager.ACTION_APPWIDGET_CONFIGURE.equals(action)
+                    || git.artdeell.mojo.widget.MinecraftWidget.ACTION_PLAY.equals(action))) {
+            intent.setAction(action).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+            if (AppWidgetManager.ACTION_APPWIDGET_CONFIGURE.equals(action)) {
+                waitingForWidget = true;
+                startActivityForResult(intent, REQUEST_WIDGET_CONFIG);
+                return;
+            }
+        }
         startActivity(intent);
         finish();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle state) {
+        state.putBoolean("waiting_widget", waitingForWidget);
+        super.onSaveInstanceState(state);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_WIDGET_CONFIG) {
+            setResult(resultCode, data);
+            finish();
+        }
     }
 }

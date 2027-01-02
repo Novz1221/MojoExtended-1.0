@@ -77,6 +77,7 @@ public class LauncherActivity extends BaseActivity implements androidx.preferenc
     private ProgressServiceKeeper mProgressServiceKeeper;
     private NotificationManager mNotificationManager;
     private static ActivityResultLauncher<String> mRequestPermissionLauncher;
+    private git.artdeell.mojo.widget.WidgetLaunchController widgetController;
 
     /* Allows to switch from one button "type" to another */
     private final FragmentManager.FragmentLifecycleCallbacks mFragmentCallbackListener = new FragmentManager.FragmentLifecycleCallbacks() {
@@ -119,7 +120,10 @@ public class LauncherActivity extends BaseActivity implements androidx.preferenc
         }
     };
 
-    private final ExtraListener<Boolean> mLaunchGameListener = (key, value) -> launchSelected(null);
+    private final ExtraListener<Boolean> mLaunchGameListener = (key, value) -> {
+        if (widgetController != null) widgetController.cancelPendingLaunch();
+        return launchSelected(null);
+    };
 
     public boolean launchSelected(String serverAddress) {
         if(!ProgressLayout.ensureNoOngoingTasks(this)) return false;
@@ -226,7 +230,12 @@ public class LauncherActivity extends BaseActivity implements androidx.preferenc
 
         ExtraCore.addExtraListener(ExtraConstants.LAUNCH_GAME, mLaunchGameListener);
 
-        new AsyncVersionList().getVersionList(versions -> ExtraCore.setValue(ExtraConstants.RELEASE_TABLE, versions));
+        widgetController = new git.artdeell.mojo.widget.WidgetLaunchController(this, savedInstanceState);
+        new AsyncVersionList().getVersionList(versions -> Tools.runOnUiThread(() -> {
+            if (isDestroyed()) return;
+            ExtraCore.setValue(ExtraConstants.RELEASE_TABLE, versions);
+            widgetController.versionsReady();
+        }));
 
         mProgressLayout.observe(ProgressLayout.DOWNLOAD_GAME);
         mProgressLayout.observe(ProgressLayout.UNPACK_RUNTIME);
@@ -249,8 +258,21 @@ public class LauncherActivity extends BaseActivity implements androidx.preferenc
 
     @Override
     protected void onPause() {
+        if (widgetController != null) widgetController.pause();
         super.onPause();
         ContextExecutor.clearActivity();
+    }
+
+    @Override
+    protected void onPostResume() {
+        super.onPostResume();
+        if (widgetController != null) widgetController.resume();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle state) {
+        if (widgetController != null) widgetController.saveState(state);
+        super.onSaveInstanceState(state);
     }
 
     @Override
@@ -261,6 +283,7 @@ public class LauncherActivity extends BaseActivity implements androidx.preferenc
 
     @Override
     protected void onDestroy() {
+        if (widgetController != null) widgetController.destroy();
         super.onDestroy();
         mProgressLayout.cleanUpObservers();
         ProgressKeeper.removeTaskCountListener(mProgressLayout);

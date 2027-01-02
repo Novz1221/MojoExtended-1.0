@@ -5,6 +5,7 @@
 #include <string.h>
 
 extern void mojo_pacer_config(int32_t fps, float hz);
+extern int64_t mojo_recording_step(uint8_t *state, int32_t operation, int64_t value);
 extern void mojo_pacer_wait(uintptr_t surface);
 extern int32_t mojo_pacer_active(void);
 
@@ -37,6 +38,14 @@ static void *direct_bytes(JNIEnv *env, jobject buffer, jlong bytes) {
     if (!buffer || (*env)->GetDirectBufferCapacity(env, buffer) < bytes) return NULL;
     void *p = (*env)->GetDirectBufferAddress(env, buffer);
     return (uintptr_t)p % sizeof(float) ? NULL : p;
+}
+
+JNIEXPORT jlong JNICALL
+Java_git_artdeell_mojo_utils_RustCore_recordingStep(JNIEnv *env, jclass cls, jobject buffer,
+                                                   jint operation, jlong value) {
+    uint8_t *state = direct_bytes(env, buffer, 6 * sizeof(int64_t));
+    if (!state) return INT64_MIN;
+    return mojo_recording_step(state, operation, value);
 }
 
 JNIEXPORT jboolean JNICALL
