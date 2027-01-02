@@ -110,7 +110,10 @@ public class MojoApplication extends Application {
 
 	@Override
     protected void attachBaseContext(Context base) {
-        super.attachBaseContext(LocaleUtils.setLocale(base));
+        // Apply the language preference, but keep Application's original base context.
+        // Android requires ContextImpl here when instantiating broadcast receivers.
+        LocaleUtils.setLocale(base);
+        super.attachBaseContext(base);
     }
 
     @Override

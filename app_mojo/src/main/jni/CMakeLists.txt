@@ -1,6 +1,14 @@
 
 cmake_minimum_required(VERSION 3.22.1)
 
+# Use ccache when available, without caching a machine-specific program lookup.
+find_program(CCACHE_PROGRAM ccache NO_CACHE)
+if(CCACHE_PROGRAM)
+    set(CMAKE_C_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
+    set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
+    message(STATUS "Using ccache: ${CCACHE_PROGRAM}")
+endif()
+
 # Folder mojoexec, glfw, dan sdl di sini dulunya symlink ke folder submodule di root repo.
 # Kalau symlink hilang (folder kosong), pakai folder root langsung.
 set(MOJO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../..")
