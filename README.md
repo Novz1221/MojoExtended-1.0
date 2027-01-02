@@ -1,9 +1,9 @@
 <H1 align="center">MojoExtended 1 (a.k.a. MJLauncher)</H1>
 
-<img src="./app_mojo/src/main/assets/mojo.png" align="left" width="150" height="150" alt="MojoLauncher logo">
+<img src="./app_mojo/src/main/res/mipmap-nodpi/ic_launcher.png" align="left" width="150" alt="MojoExtended launcher icon">
 
-[![Android CI](https://github.com/MojoLauncher/MojoLauncher/workflows/Android%20CI/badge.svg)](https://github.com/MojoLauncher/MojoLauncher/actions)
-[![GitHub commit activity](https://img.shields.io/github/commit-activity/m/MojoLauncher/MojoLauncher)](https://github.com/MojoLauncher/MojoLauncher/actions)
+[![Android CI](https://github.com/Novz1221/MojoExtended-1.0/actions/workflows/android.yml/badge.svg?branch=v3_openjdk)](https://github.com/Novz1221/MojoExtended-1.0/actions/workflows/android.yml)
+[![GitHub commit activity](https://img.shields.io/github/commit-activity/m/Novz1221/MojoExtended-1.0)](https://github.com/Novz1221/MojoExtended-1.0/commits/v3_openjdk/)
 [![Discord](https://img.shields.io/discord/1365346109131722753.svg?label=&logo=discord&logoColor=ffffff&color=7389D8&labelColor=6A7EC2)](https://discord.gg/VHdwQFsaGX)
 
 * MojoExtended 1 is a launcher, based on [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher), that allows you to play Minecraft: Java Edition on your Android device!
@@ -11,13 +11,14 @@
 * It can run almost every version of Minecraft, allowing you to use .jar only installers to install modloaders such as [Forge](https://files.minecraftforge.net/) and [Fabric](http://fabricmc.net/) and mods like [OptiFine](https://optifine.net).
 
 ## Navigation
+
 - [Introduction](#introduction)
-- [Getting Extended](#getting-mojoExtended)
+- [Getting MojoExtended](#getting-mojoextended)
 - [Building](#building) 
 - [Current roadmap](#current-roadmap) 
 - [License](#license) 
 - [Contributing](#contributing) 
-- [Credits & Third party components and their licenses](#credits--third-party-components-and-their-licenses-if-available)
+- [Third party components and licenses](#third-party-components-licenses-and-sources-when-applicable)
 
 ## Introduction 
 * MojoExtended 1 is a Minecraft: Java Edition launcher for Android based on [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher)
@@ -26,11 +27,11 @@
 
 ## Getting MojoExtended
 
-You can get MojoLauncher via four methods:
+You can get MojoExtended in three ways:
 
-1. You can get the prebuilt app from the [releases section](http://github.com/mojoExtended-1.0/mojoExtended-1.0/releases).
+1. Get the prebuilt app from the [releases section](https://github.com/Novz1221/MojoExtended-1.0/releases).
 
-2. You can get early builds from [Github Actions](http://github.com/mojoExtended-1.0/mojoExtended-1.0/actions).
+2. Download build artifacts from [GitHub Actions](https://github.com/Novz1221/MojoExtended-1.0/actions/workflows/android.yml). The normal APK and the Java 8/LWJGL 2 package for legacy versions are separate artifacts, each with ARM32 and ARM64 APKs.
 
 3. You can [build](#building) from source.
 ## Building   
@@ -43,16 +44,25 @@ If you are building on Windows:
 * Make sure `mojoexec`, `sdl`, `glfw` are symlinked into `app_mojo/src/main/jni/`
 
 ## Current roadmap
-- [x] Instance system in favor of profiles
-- [x] Out-of-the box 1.21.5 support
-- [x] mrpack/CurseForge zip import
-- [x] LTW: enable compute shader/image extensions
-- [x] LTW: resolve issues with Create
-- [x] Support All Renderer
-- [x] Modpack/mod management tool
-- [x] some java code rewrite to rust
+
+Checked items are implemented; device compatibility and performance still need validation where noted below.
+
+- [x] Instance management and mrpack/CurseForge ZIP import
+- [x] Modpack and mod management tools
+- [x] Renderer selection for GL4ES, OpenLTW, and plugins such as MobileGlues
+- [x] Custom MojoExtended launcher icon
+- [x] Minecraft PLAY widget with a saved instance per widget and an instance picker on first launch
+- [x] Screen recording with 25, 30, 45, 60, 90, and 120 FPS options
+- [x] Rust recording clock for frame scheduling and audio timestamps, with a Java fallback
+- [x] System Vulkan driver selection and experimental PowerVR driver download in Experimental Stuff
+- [x] Upstream SDL bindings, LTW GLES setup, ELF architecture checks, and LWJGL 2 architecture mapping updates
+- [ ] Validate widget setup, direct launch, and receiver crash fix on Android devices
+- [ ] Measure recording performance and audio/video sync across the available FPS options
+- [ ] Validate updated SDL input and renderer compatibility on supported devices
 - [ ] Vintage Story support
 - [ ] Implement common native library standard
+
+Recording still uses Android MediaProjection/MediaCodec; moving timing logic to Rust does not guarantee higher FPS. The PowerVR option is experimental, and its package metadata reports Vulkan 1.3.363 despite the option's requested Vk1.4 label.
 
 [Recomanded Render](https://github.com/Novz1221/MGVr)
 
