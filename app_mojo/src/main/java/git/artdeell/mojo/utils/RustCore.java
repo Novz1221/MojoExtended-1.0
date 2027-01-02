@@ -36,17 +36,6 @@ public final class RustCore {
     private RustCore() {}
 
     private static native void setPacing(int fps, float refreshRate);
-    private static native long recordingStep(java.nio.ByteBuffer state, int operation, long value);
-
-    /** Long.MIN_VALUE asks the recorder to keep using the same buffer through its Java fallback. */
-    public static long stepRecording(java.nio.ByteBuffer state, int operation, long value) {
-        if (!available) return Long.MIN_VALUE;
-        try {
-            return recordingStep(state, operation, value);
-        } catch (UnsatisfiedLinkError olderLibrary) {
-            return Long.MIN_VALUE;
-        }
-    }
 
     public static boolean configurePacing(int fps, float refreshRate) {
         if (!available) return false;

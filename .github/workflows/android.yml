@@ -9,6 +9,10 @@ on:
         description: Publish ARM64 and ARM32 APKs to the 1.1.0 release
         type: boolean
         default: true
+      replace_assets:
+        description: Replace APKs and notes on the existing 1.1.0 release
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -155,7 +159,7 @@ jobs:
           if-no-files-found: error
 
       - name: Create Mojo Extended 1.1.0 Release
-        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        if: inputs.publish && !inputs.replace_assets
         uses: softprops/action-gh-release@v3
         with:
           tag_name: 1.1.0
@@ -166,3 +170,23 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             out/app-release-noruntime-*.apk
+
+      - name: Replace APKs on the existing 1.1.0 release
+        if: github.event_name == 'workflow_dispatch' && inputs.replace_assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh release view 1.1.0 --json isDraft,isPrerelease,assets > "$RUNNER_TEMP/release-before.json"
+          jq -e '(.isDraft == false) and (.isPrerelease == false) and ([.assets[].name] | sort == ["app-release-noruntime-arm64-v8a.apk", "app-release-noruntime-armeabi-v7a.apk"])' "$RUNNER_TEMP/release-before.json"
+          gh release upload 1.1.0 out/app-release-noruntime-arm64-v8a.apk out/app-release-noruntime-armeabi-v7a.apk --clobber
+          gh release edit 1.1.0 --notes-file CHANGELOG-1.1.0.md
+          gh release view 1.1.0 --json assets > "$RUNNER_TEMP/release-after.json"
+          for abi in arm64-v8a armeabi-v7a; do
+            file="out/app-release-noruntime-$abi.apk"
+            name="${file##*/}"
+            size=$(stat -c %s "$file")
+            digest="sha256:$(sha256sum "$file" | cut -d ' ' -f 1)"
+            jq -e --arg name "$name" --argjson size "$size" --arg digest "$digest" '.assets[] | select(.name == $name) | .size == $size and .digest == $digest and .state == "uploaded"' "$RUNNER_TEMP/release-after.json"
+          done

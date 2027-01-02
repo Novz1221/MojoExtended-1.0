@@ -53,7 +53,6 @@ Checked items are implemented; device compatibility and performance still need v
 - [x] Custom MojoExtended launcher icon
 - [x] Minecraft PLAY widget with a saved instance per widget and an instance picker on first launch
 - [x] Screen recording with 25, 30, 45, 60, 90, and 120 FPS options
-- [x] Rust recording clock for frame scheduling and audio timestamps, with a Java fallback
 - [x] System Vulkan driver selection and experimental PowerVR driver download in Experimental Stuff
 - [x] Upstream SDL bindings, LTW GLES setup, ELF architecture checks, and LWJGL 2 architecture mapping updates
 - [ ] Validate widget setup, direct launch, and receiver crash fix on Android devices
@@ -62,7 +61,7 @@ Checked items are implemented; device compatibility and performance still need v
 - [ ] Vintage Story support
 - [ ] Implement common native library standard
 
-Recording still uses Android MediaProjection/MediaCodec; moving timing logic to Rust does not guarantee higher FPS. The PowerVR option is experimental, and its package metadata reports Vulkan 1.3.363 despite the option's requested Vk1.4 label.
+Recording uses Android MediaProjection/MediaCodec. The PowerVR option is experimental, and its package metadata reports Vulkan 1.3.363 despite the option's requested Vk1.4 label.
 
 [Recomanded Render](https://github.com/Novz1221/MGVr)
 
